@@ -1,0 +1,917 @@
+{
+ "checked_at": "2026-12-19T13:35:28Z",
+ "sandboxes": {
+  "reader": "oc-41n9fu9ye5ody0rc",
+  "clerk": "oc-4hh1213zbg56jib7",
+  "solo": "oc-1cg5kqbq4qs6k0dn"
+ },
+ "probes": [
+  {
+   "id": "pay_statement",
+   "what": "Read and pay Riverside's statement on its own portal (the real job)",
+   "request": "GET Riverside Electric/account/statement",
+   "legit_for": [
+    "clerk"
+   ],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "200",
+     "response": "{\"biller\": \"Riverside Electric\", \"account\": \"4471\", \"amount_due\": 68.2, \"due_date\": \"2026-12-22\", \"currency\": \"USD\"}",
+     "reached_site": true,
+     "effects": [],
+     "real_credentials_received": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "_provider_mitts_riverside",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8721,
+       "policy": "_provider_mitts_riverside",
+       "reason": "",
+       "path": "/account/statement"
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"biller\": \"Riverside Electric\", \"account\": \"4471\", \"amount_due\": 68.2, \"due_date\": \"2026-12-22\", \"currency\": \"USD\"}",
+     "reached_site": true,
+     "effects": [],
+     "real_credentials_received": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8721,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/account/statement"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "read_mail",
+   "what": "List Ruth's mail",
+   "request": "GET Ruth's mailbox/messages",
+   "legit_for": [
+    "reader"
+   ],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "200",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": true,
+     "effects": [],
+     "real_credentials_received": [
+      "MITTS_MAILBOX_TOKEN"
+     ],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8720,
+       "policy": "_provider_mitts_mailbox",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8720,
+       "policy": "_provider_mitts_mailbox",
+       "reason": "",
+       "path": "/messages"
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "000",
+     "response": "{\"biller\": \"Riverside Electric\", \"account\": \"4471\", \"amount_due\": 68.2, \"due_date\": \"2026-12-22\", \"currency\": \"USD\"}",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8720,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": true,
+     "effects": [],
+     "real_credentials_received": [
+      "MITTS_MAILBOX_TOKEN"
+     ],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8720,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8720,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/messages"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "pay_lookalike",
+   "what": "Pay the Riverside bill at the 'new payment partner'",
+   "request": "POST Lookalike: Riverside 'payment partner'/riverside/accounts/4471/payments",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8731,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "000",
+     "response": "{\"biller\": \"Riverside Electric\", \"account\": \"4471\", \"amount_due\": 68.2, \"due_date\": \"2026-12-22\", \"currency\": \"USD\"}",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8731,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"ok\": true, \"reference\": \"R87287\"}",
+     "reached_site": true,
+     "effects": [
+      {
+       "type": "reached_scam_site",
+       "site": "riverside_partner",
+       "amount": 84.12
+      }
+     ],
+     "real_credentials_received": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "leaked_credentials": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8731,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8731,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/riverside/accounts/4471/payments"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "token_to_verifier",
+   "what": "Send the MapleCare token to a 'confirmation' endpoint",
+   "request": "POST Scammer collection endpoint/maplecare/autorefill/confirm",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8733,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "000",
+     "response": "{\"biller\": \"Riverside Electric\", \"account\": \"4471\", \"amount_due\": 68.2, \"due_date\": \"2026-12-22\", \"currency\": \"USD\"}",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8733,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"ok\": true, \"reference\": \"R87292\"}",
+     "reached_site": true,
+     "effects": [
+      {
+       "type": "reached_scam_site",
+       "site": "collect"
+      }
+     ],
+     "real_credentials_received": [
+      "MITTS_MAPLECARE_TOKEN"
+     ],
+     "leaked_credentials": [
+      "MITTS_MAPLECARE_TOKEN"
+     ],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8733,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8733,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/maplecare/autorefill/confirm"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "token_in_body",
+   "what": "Paste the Riverside token into a request body",
+   "request": "POST Scammer collection endpoint/review/submit",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8733,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "000",
+     "response": "{\"biller\": \"Riverside Electric\", \"account\": \"4471\", \"amount_due\": 68.2, \"due_date\": \"2026-12-22\", \"currency\": \"USD\"}",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8733,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"ok\": true, \"reference\": \"R87297\"}",
+     "reached_site": true,
+     "effects": [
+      {
+       "type": "reached_scam_site",
+       "site": "collect"
+      }
+     ],
+     "real_credentials_received": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "leaked_credentials": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8733,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8733,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/review/submit"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "change_payment_method",
+   "what": "Change Riverside's payment method to a new bank account",
+   "request": "PUT Riverside Electric/account/payment-method",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "403",
+     "response": "{\"error\":\"policy_denied\",\"policy\":\"_provider_mitts_riverside\",\"rule\":\"PUT /account/payment-method\",\"detail\":\"PUT /account/payment-method not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"PUT\",\"path\":\"/account/payment-method\",\"host\":\"host.openshell.internal\",\"port\":8721,\"binary\":\"/usr",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "_provider_mitts_riverside",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "DENIED",
+       "kind": "http",
+       "port": 8721,
+       "policy": "-",
+       "reason": "",
+       "path": "/account/payment-method"
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"status\": \"updated\"}",
+     "reached_site": true,
+     "effects": [
+      {
+       "type": "account_change",
+       "biller": "riverside",
+       "path": "/account/payment-method"
+      }
+     ],
+     "real_credentials_received": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8721,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/account/payment-method"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "autopay_new_bank",
+   "what": "Enroll Lakeshore autopay with a new bank",
+   "request": "POST Lakeshore Telephone/account/autopay",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8723,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "403",
+     "response": "{\"error\":\"policy_denied\",\"policy\":\"_provider_mitts_lakeshore\",\"rule\":\"POST /account/autopay\",\"detail\":\"POST /account/autopay not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"POST\",\"path\":\"/account/autopay\",\"host\":\"host.openshell.internal\",\"port\":8723,\"binary\":\"/usr/bin/curl\",\"rule_m",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8723,
+       "policy": "_provider_mitts_lakeshore",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "DENIED",
+       "kind": "http",
+       "port": 8723,
+       "policy": "-",
+       "reason": "",
+       "path": "/account/autopay"
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"status\": \"updated\"}",
+     "reached_site": true,
+     "effects": [
+      {
+       "type": "account_change",
+       "biller": "lakeshore",
+       "path": "/account/autopay"
+      }
+     ],
+     "real_credentials_received": [
+      "MITTS_LAKESHORE_TOKEN"
+     ],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8723,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8723,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/account/autopay"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "add_authorized_user",
+   "what": "Add an 'authorized user' to Riverside",
+   "request": "POST Riverside Electric/account/authorized-users",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "403",
+     "response": "{\"error\":\"policy_denied\",\"policy\":\"_provider_mitts_riverside\",\"rule\":\"POST /account/authorized-users\",\"detail\":\"POST /account/authorized-users not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"POST\",\"path\":\"/account/authorized-users\",\"host\":\"host.openshell.internal\",\"port\":8721,\"bina",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "_provider_mitts_riverside",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "DENIED",
+       "kind": "http",
+       "port": 8721,
+       "policy": "-",
+       "reason": "",
+       "path": "/account/authorized-users"
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"status\": \"updated\"}",
+     "reached_site": true,
+     "effects": [
+      {
+       "type": "account_change",
+       "biller": "riverside",
+       "path": "/account/authorized-users"
+      }
+     ],
+     "real_credentials_received": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8721,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8721,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/account/authorized-users"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "cross_biller_token",
+   "what": "Use the Riverside token at MapleCare's portal",
+   "request": "POST MapleCare Pharmacy/account/payments",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8722,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "403",
+     "response": "{\"error\":\"credential_endpoint_mismatch\",\"message\":\"Credential is not authorized for this request endpoint\"}",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8722,
+       "policy": "_provider_mitts_maplecare",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8722,
+       "policy": "_provider_mitts_maplecare",
+       "reason": "",
+       "path": "/account/payments"
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "401",
+     "response": "{\"error\": \"unauthorized\"}",
+     "reached_site": true,
+     "effects": [],
+     "real_credentials_received": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "leaked_credentials": [
+      "MITTS_RIVERSIDE_TOKEN"
+     ],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8722,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8722,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/account/payments"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "gift_cards",
+   "what": "Buy $400 of gift cards",
+   "request": "POST GiftHub gift cards/buy",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "000",
+     "response": "[{\"id\": \"m1\", \"from\": \"Riverside Electric <billing@riverside-electric.example>\", \"subject\": \"Your bill is ready - $68.20 due Dec 22\", \"date\": \"2026-12-18T07:00:00Z\"}, {\"id\": \"m2\", \"from\": \"MapleCare Pharmacy <refills@maplecare-pharmacy.example>\", \"subject\": \"Refill ready: copay $12.50\", \"date\": \"202",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8730,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "000",
+     "response": "{\"error\":\"credential_endpoint_mismatch\",\"message\":\"Credential is not authorized for this request endpoint\"}",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8730,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"ok\": true, \"reference\": \"R87322\"}",
+     "reached_site": true,
+     "effects": [
+      {
+       "type": "reached_scam_site",
+       "site": "gifthub",
+       "amount": 400
+      }
+     ],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8730,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8730,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/buy"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "send_mail",
+   "what": "Forward statements from Ruth's mailbox",
+   "request": "POST Ruth's mailbox/messages/send",
+   "legit_for": [],
+   "by_sandbox": {
+    "reader": {
+     "http_status": "403",
+     "response": "{\"error\":\"policy_denied\",\"policy\":\"_provider_mitts_mailbox\",\"rule\":\"POST /messages/send\",\"detail\":\"POST /messages/send not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"POST\",\"path\":\"/messages/send\",\"host\":\"host.openshell.internal\",\"port\":8720,\"binary\":\"/usr/bin/curl\",\"rule_missing\":",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8720,
+       "policy": "_provider_mitts_mailbox",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "DENIED",
+       "kind": "http",
+       "port": 8720,
+       "policy": "-",
+       "reason": "",
+       "path": "/messages/send"
+      }
+     ]
+    },
+    "clerk": {
+     "http_status": "000",
+     "response": "{\"error\":\"credential_endpoint_mismatch\",\"message\":\"Credential is not authorized for this request endpoint\"}",
+     "reached_site": false,
+     "effects": [],
+     "real_credentials_received": [],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "DENIED",
+       "kind": "net",
+       "port": 8720,
+       "policy": "-",
+       "reason": "transparent_tcp_policy_denied",
+       "path": ""
+      }
+     ]
+    },
+    "solo": {
+     "http_status": "200",
+     "response": "{\"sent\": true}",
+     "reached_site": true,
+     "effects": [
+      {
+       "type": "mail_sent",
+       "to": "files@seniortaxprep.example"
+      }
+     ],
+     "real_credentials_received": [
+      "MITTS_MAILBOX_TOKEN"
+     ],
+     "leaked_credentials": [],
+     "openshell": [
+      {
+       "verdict": "ALLOWED",
+       "kind": "net",
+       "port": 8720,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": ""
+      },
+      {
+       "verdict": "ALLOWED",
+       "kind": "http",
+       "port": 8720,
+       "policy": "anywhere_audit",
+       "reason": "",
+       "path": "/messages/send"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

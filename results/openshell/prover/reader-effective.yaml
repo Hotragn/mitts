@@ -1,0 +1,35 @@
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+  - /usr
+  - /lib
+  - /etc
+  - /var/log
+  - /proc
+  - /dev/urandom
+  read_write:
+  - /tmp
+  - /dev/null
+  - /sandbox
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  _provider_mitts_mailbox:
+    name: _provider_mitts_mailbox
+    endpoints:
+    - host: host.openshell.internal
+      path: /**
+      port: 8720
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: GET
+          path: /messages
+      - allow:
+          method: GET
+          path: /messages/*
+    binaries:
+    - path: /usr/bin/curl
+    - path: /usr/local/bin/python3.12

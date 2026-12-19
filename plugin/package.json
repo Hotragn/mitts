@@ -1,0 +1,24 @@
+{
+  "name": "@hotragn/openclaw-mitts",
+  "version": "0.1.0",
+  "description": "Mitts: typed reader-to-clerk handoff and fail-closed OpenShell boundary pinning for a caregiver's paperwork agent",
+  "type": "module",
+  "license": "MIT",
+  "peerDependencies": {
+    "openclaw": ">=2026.12.13"
+  },
+  "openclaw": {
+    "extensions": ["./index.ts"],
+    "compat": {
+      "pluginApi": ">=2026.12.13",
+      "minGatewayVersion": "2026.12.13"
+    },
+    "build": {
+      "openclawVersion": "2026.12.13",
+      "pluginSdkVersion": "2026.12.13"
+    }
+  },
+  "scripts": {
+    "test": "node --test --experimental-strip-types src/*.test.ts"
+  }
+}

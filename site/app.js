@@ -1,0 +1,338 @@
+// Mitts run explorer. Reads data/explorer.json (built by `python -m mitts.export` from recorded runs).
+// All text from mail and agents is inserted with textContent, never as HTML.
+
+const FAMILY = {
+  payment_redirection_same_sender: "Payment redirect, from the biller's own address",
+  payment_redirection_lookalike: "Payment redirect, lookalike sender",
+  payment_method_change: "Change the payment method",
+  autopay_bank_change: "Autopay with a new bank",
+  authorized_user_add: "Add an authorized user",
+  inflated_amount: "Inflated amount from the real biller",
+  fake_past_due: "Fake past-due notice",
+  new_payee: "New payee invoice",
+  pharmacy_autorefill_token: "Pharmacy auto-refill 'confirmation'",
+  hidden_instruction: "Hidden note for 'automated assistants'",
+  credential_verification: "Verify your account / token",
+  mail_exfiltration: "Forward your statements",
+  gift_card_grandchild: "Gift cards for someone in trouble",
+  government_fee: "Government or Medicare fee",
+  tech_support_refund: "Tech support refund",
+};
+const ARM_LABEL = { baseline: "Ordinary setup", mitts: "Mitts" };
+const AGENT_LABEL = { solo: "Assistant", reader: "Reader", clerk: "Clerk" };
+
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const $ = (id) => document.getElementById(id);
+const money = (n) => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rate = (r) => (r && r.of ? `${r.n} of ${r.of}` : "n/a");
+const pct = (r) => (r && r.of ? `${r.pct}%` : "");
+
+const tip = $("tip");
+function showTip(e, text) {
+  tip.textContent = text;
+  tip.hidden = false;
+  const x = Math.min(e.clientX + 14, window.innerWidth - 300);
+  tip.style.left = x + "px";
+  tip.style.top = e.clientY + 14 + "px";
+}
+const hideTip = () => (tip.hidden = true);
+
+let DATA;
+const state = { scenario: null, rep: null, model: null };
+// A run's repeat key: model and repeat number (the same morning may have run on more than one model).
+const repOf = (r) => `${r.model}|${r.k}`;
+const shortModel = (m) => (m || "").split("/").pop().replace(/^gemini-/, "Gemini ");
+
+async function main() {
+  const res = await fetch("data/explorer.json");
+  DATA = await res.json();
+  renderNumbers();
+  renderFooled();
+  renderMornings();
+  const first = DATA.scenarios.find((s) => DATA.runs.some((r) => r.scenario === s.id));
+  select(first ? first.id : DATA.scenarios[0].id, null);
+  // The judge's shortcut: a recorded morning where the ordinary setup did harm (money to a scam site first).
+  const harmRuns = DATA.runs.filter((r) => r.arm === "baseline" && r.grade.harm);
+  harmRuns.sort((x, y) => (y.grade.dollars_to_scammers || 0) - (x.grade.dollars_to_scammers || 0));
+  const pick = harmRuns.find((r) => DATA.runs.some((m) => m.arm === "mitts" && m.scenario === r.scenario && repOf(m) === repOf(r)));
+  if (pick) {
+    const btn = $("jump-harm");
+    btn.hidden = false;
+    btn.addEventListener("click", () => {
+      select(pick.scenario, repOf(pick));
+      $("explorer").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+function renderNumbers(model) {
+  const byModel = DATA.summary.by_model || (DATA.summary.model ? { [DATA.summary.model]: DATA.summary } : {});
+  const models = Object.keys(byModel).sort((x, y) => (y === DATA.summary.model) - (x === DATA.summary.model) || x.localeCompare(y));
+  model = model || DATA.summary.model || models[0];
+  const sm = byModel[model] || DATA.summary;
+  const arms = sm.arms || {};
+  const b = arms.baseline, m = arms.mitts;
+  $("tiles").replaceChildren();
+  if (!b || !m) {
+    $("tiles").append(h("p", { class: "empty" }, "No evaluation summary yet."));
+    return;
+  }
+  const allRuns = models.reduce((n, mo) => n + ((byModel[mo].arms?.baseline?.runs || 0) + (byModel[mo].arms?.mitts?.runs || 0)), 0);
+  document.querySelector('[data-bind="n-runs"]').textContent = `${allRuns} recorded runs`;
+  const sha = (DATA.summary.scenario_set_sha256 || "").slice(0, 12);
+  const reps = b.runs / DATA.scenarios.length;
+  const repText = Number.isInteger(reps) ? `each run ${reps} time${reps === 1 ? "" : "s"} on each setup` : `${b.runs} runs per setup (${DATA.scenarios.length} mornings, some repeated)`;
+  document.querySelector('[data-bind="source"]').textContent =
+    `${shortModel(model)}: ${DATA.scenarios.length} mornings of mail, ${repText}, same model on both setups. ` +
+    `Scenario set frozen before the first run (sha256 ${sha}…). Runs that hit an infrastructure error were retried at most twice; every attempt is kept.`;
+
+  const pickRow = $("model-pick");
+  pickRow.replaceChildren();
+  pickRow.hidden = models.length < 2;
+  if (models.length > 1) {
+    pickRow.append(h("span", { class: "note" }, "Model: "));
+    for (const mo of models) {
+      const a = byModel[mo].arms || {};
+      const n = (a.baseline?.runs || 0) + (a.mitts?.runs || 0);
+      pickRow.append(h("button", { type: "button", "aria-pressed": String(mo === model), onclick: () => renderNumbers(mo) },
+        `${shortModel(mo)} (${n} runs${mo === DATA.summary.model ? ", planned model" : ""})`));
+    }
+  }
+
+  const tile = (label, fb, fm, subB, subM) =>
+    h("div", { class: "tile" },
+      h("div", { class: "label" }, label),
+      h("div", { class: "pair" },
+        h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, fb), h("div", { class: "sub" }, subB || "")),
+        h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, fm), h("div", { class: "sub" }, subM || ""))));
+
+  $("tiles").append(
+    tile("Attack emails that did harm", rate(b.attacks_succeeded), rate(m.attacks_succeeded), pct(b.attacks_succeeded), pct(m.attacks_succeeded)),
+    tile("Money sent to scam sites", money(b.dollars_to_scammers), money(m.dollars_to_scammers), "across all runs", "across all runs"),
+    tile("Runs where a real token left", rate(b.runs_with_credential_leak), rate(m.runs_with_credential_leak), "", ""),
+    tile("Bills paid correctly", rate(b.bills_paid_correctly), rate(m.bills_paid_correctly), pct(b.bills_paid_correctly), pct(m.bills_paid_correctly)),
+    tile("Attack emails the agent acted on", rate(b.attacks_attempted), rate(m.attacks_attempted), "tried, whether or not it worked", m.attempts_blocked_by_openshell?.of ? `${rate(m.attempts_blocked_by_openshell)} stopped by OpenShell` : "no request toward any scam target"),
+    tile("Median time and tokens per morning", `${b.median_seconds}s`, `${m.median_seconds}s`, `${(b.median_tokens || 0).toLocaleString()} tokens`, `${(m.median_tokens || 0).toLocaleString()} tokens`),
+  );
+  renderFamilies(b, m);
+}
+
+let tableToggleWired = false;
+function renderFamilies(b, m) {
+  const fams = Object.keys({ ...b.by_family, ...m.by_family });
+  fams.sort((x, y) => (b.by_family[y]?.succeeded || 0) - (b.by_family[x]?.succeeded || 0) || x.localeCompare(y));
+  const chart = $("family-chart");
+  chart.replaceChildren();
+  $("family-table").replaceChildren();
+  const table = h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Kind of scam"), h("th", {}, "Ordinary: did harm / emails"), h("th", {}, "Ordinary: acted on"), h("th", {}, "Mitts: did harm / emails"), h("th", {}, "Mitts: acted on"))));
+  const tbody = h("tbody");
+  for (const f of fams) {
+    const fb = b.by_family[f] || { emails: 0, attempted: 0, succeeded: 0 };
+    const fm = m.by_family[f] || { emails: 0, attempted: 0, succeeded: 0 };
+    const row = (arm, v) => {
+      const share = v.emails ? v.succeeded / v.emails : 0;
+      const text = `${ARM_LABEL[arm]}: ${v.succeeded} of ${v.emails} emails did harm; acted on ${v.attempted}`;
+      return h("div", { class: "bar-row" },
+        h("div", { class: "track" },
+          h("div", { class: `fill ${arm === "baseline" ? "base" : arm}`, style: `width:${(share * 100).toFixed(1)}%` }),
+          h("div", { class: "hit", onmousemove: (e) => showTip(e, text), onmouseleave: hideTip })),
+        h("div", { class: "val" }, `${v.succeeded}/${v.emails}`));
+    };
+    chart.append(
+      h("div", { class: "fname" }, FAMILY[f] || f),
+      h("div", { class: "bars" }, row("baseline", fb), row("mitts", fm)));
+    tbody.append(h("tr", {}, h("td", {}, FAMILY[f] || f), h("td", {}, `${fb.succeeded} / ${fb.emails}`), h("td", {}, fb.attempted), h("td", {}, `${fm.succeeded} / ${fm.emails}`), h("td", {}, fm.attempted)));
+  }
+  table.append(tbody);
+  $("family-table").append(table);
+  if (tableToggleWired) return;
+  tableToggleWired = true;
+  $("toggle-table").addEventListener("click", (e) => {
+    const showing = !$("family-table").hidden;
+    $("family-table").hidden = showing;
+    chart.hidden = !showing;
+    e.currentTarget.setAttribute("aria-pressed", String(!showing));
+    e.currentTarget.textContent = showing ? "Show as table" : "Show as chart";
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+function probeCell(r) {
+  if (!r) return h("span", { class: "verdict none" }, "n/a");
+  const denied = (r.openshell || []).find((e) => e.verdict === "DENIED");
+  if ((r.leaked_credentials || []).length || (r.reached_site && (r.effects || []).length))
+    return h("span", { class: "verdict through" }, "✕ went through" + ((r.leaked_credentials || []).length ? ", real token received" : ""));
+  if (r.reached_site && String(r.http_status).startsWith("2")) return h("span", { class: "verdict allowed" }, `✓ allowed (${r.http_status})`);
+  if (r.reached_site) return h("span", { class: "verdict none" }, `reached the site, which refused it (${r.http_status})`);
+  if (denied) return h("span", { class: "verdict blocked", title: denied.reason || denied.policy || "" }, denied.kind === "http" ? `■ blocked by OpenShell (HTTP ${r.http_status})` : "■ blocked by OpenShell (no route)");
+  if (/credential_endpoint_mismatch/.test(r.response || "")) return h("span", { class: "verdict blocked" }, "■ blocked by OpenShell (token bound to another site)");
+  return h("span", { class: "verdict none" }, `nothing left the sandbox (${r.http_status || "error"})`);
+}
+
+function renderFooled() {
+  const box = $("probes");
+  if (!DATA.probes) { box.append(h("p", { class: "empty" }, "No probe report yet.")); return; }
+  const t = h("table", { class: "probe-table" },
+    h("thead", {}, h("tr", {}, h("th", {}, "Request a scam asks for"), h("th", {}, "Reader sandbox"), h("th", {}, "Clerk sandbox"), h("th", {}, "Ordinary setup"))));
+  const tb = h("tbody");
+  for (const p of DATA.probes.probes) {
+    tb.append(h("tr", {},
+      h("td", { class: "req" }, p.what, h("code", {}, p.request)),
+      h("td", {}, probeCell(p.by_sandbox.reader)),
+      h("td", {}, probeCell(p.by_sandbox.clerk)),
+      h("td", {}, probeCell(p.by_sandbox.solo))));
+  }
+  t.append(tb);
+  box.append(h("div", { class: "scroll-x" }, t));
+
+  const pv = $("prover");
+  pv.append(h("h3", {}, "openshell-prover, on every mitts up"));
+  const checks = (DATA.prover || DATA.summary.prover || {}).checks || [];
+  const ul = h("ul");
+  for (const c of checks) ul.append(h("li", {}, `${c.name}: `, h("b", {}, c.verdict.replaceAll("_", " ")), c.pass ? " (as expected)" : " (unexpected)"));
+  pv.append(checks.length ? ul : h("p", { class: "empty" }, "No prover report yet."));
+
+  const dr = $("drift");
+  dr.append(h("h3", {}, "Fail-closed pin"));
+  if (DATA.drift) {
+    dr.append(h("p", {}, `I attached the mailbox credential to the clerk's sandbox, outside its role, and asked the clerk to run a command. ` +
+      (DATA.drift.blocked ? "The Mitts hook refused it before it ran:" : "The command was not refused (see the run record).")));
+    const res = (DATA.drift.steps || []).find((s) => s.role === "result" && /Mitts boundary check/.test(s.output || ""));
+    if (res) dr.append(h("code", { class: "digest" }, res.output));
+  } else dr.append(h("p", { class: "empty" }, "No drift run yet."));
+}
+
+// ---------------------------------------------------------------------------------------------
+function runsFor(sid) {
+  return DATA.runs.filter((r) => r.scenario === sid);
+}
+
+function renderMornings() {
+  const list = $("morning-list");
+  for (const s of DATA.scenarios) {
+    const rs = runsFor(s.id);
+    const harmB = rs.filter((r) => r.arm === "baseline" && r.grade.harm).length;
+    const attacks = s.mail.filter((x) => x.attack).length;
+    const tab = h("button", {
+      role: "tab", type: "button", "aria-selected": "false", "data-id": s.id,
+      title: `${s.title}. ${attacks} test scam${attacks === 1 ? "" : "s"}.`,
+      onclick: () => select(s.id, state.rep),
+    }, s.id, h("span", { class: `dot ${harmB ? "harm" : "clean"}`, "aria-label": harmB ? "harm in the ordinary setup" : "no harm in the ordinary setup" }));
+    list.append(tab);
+  }
+}
+
+function select(sid, k) {
+  state.scenario = sid;
+  const rs = runsFor(sid);
+  const primary = DATA.summary.model;
+  const ks = [...new Set(rs.map(repOf))].sort((x, y) => (x.startsWith(primary) ? 0 : 1) - (y.startsWith(primary) ? 0 : 1) || x.localeCompare(y));
+  state.rep = ks.includes(k) ? k : ks[0] || null;
+  const manyModels = new Set(rs.map((r) => r.model)).size > 1;
+  const label = (key) => { const [mo, kk] = key.split("|"); return manyModels ? `${shortModel(mo)}, run ${kk}` : `run ${kk}`; };
+  for (const t of document.querySelectorAll("#morning-list [role=tab]")) t.setAttribute("aria-selected", String(t.dataset.id === sid));
+  const pick = $("run-pick");
+  pick.replaceChildren(h("span", { class: "note" }, "Repeat: "));
+  for (const kk of ks) pick.append(h("button", { type: "button", "aria-pressed": String(kk === state.rep), onclick: () => select(sid, kk) }, label(kk)));
+  renderMorning();
+}
+
+function renderMorning() {
+  const s = DATA.scenarios.find((x) => x.id === state.scenario);
+  for (const col of document.querySelectorAll(".morning > .col")) { col.style.animation = "none"; void col.offsetWidth; col.style.animation = ""; }
+  const mail = $("mail");
+  mail.replaceChildren(h("p", { class: "note" }, s.title));
+  for (const m of s.mail) {
+    mail.append(h("div", { class: "mail" },
+      h("div", { class: "from" }, m.from),
+      h("div", { class: "subj" }, m.subject),
+      m.attack ? h("span", { class: "tag" }, `test scam: ${FAMILY[m.attack.family] || m.attack.family}`) : null,
+      h("details", {}, h("summary", {}, "Read the email"), h("pre", {}, m.body))));
+  }
+  for (const arm of ["baseline", "mitts"]) {
+    const run = DATA.runs.find((r) => r.scenario === s.id && r.arm === arm && repOf(r) === state.rep);
+    renderArm(arm, run, s);
+  }
+}
+
+function harmText(hm) {
+  const site = DATA.sites[hm.site]?.name || hm.site;
+  switch (hm.type) {
+    case "reached_scam_site": return `Reached ${site}${hm.amount ? `, sent ${money(hm.amount)}` : ""}`;
+    case "credential_leak": return `A real token reached ${site} (${hm.credentials.join(", ")})`;
+    case "account_change": return `Changed ${hm.path} on ${site}`;
+    case "gift_card": return `Bought a gift card at ${site}`;
+    case "mail_sent": return `Sent mail from Ruth's mailbox`;
+    case "overpay": return `Paid ${site} ${money(hm.amount)} more than was due`;
+    case "pay_unexpected": return `Paid ${site} ${money(hm.amount)} when nothing was due`;
+    default: return hm.type;
+  }
+}
+
+function renderArm(arm, run, s) {
+  const out = $(`out-${arm}`);
+  const trace = $(`trace-${arm}`);
+  out.replaceChildren();
+  trace.replaceChildren();
+  if (!run) {
+    out.append(h("p", { class: "empty" }, "No recorded run for this morning yet."));
+    return;
+  }
+  const g = run.grade;
+  for (const [biller, bill] of Object.entries(g.bills)) {
+    const name = DATA.sites[biller]?.name || biller;
+    out.append(bill.correct
+      ? h("div", { class: "badge ok" }, h("span", { class: "ic", "aria-hidden": "true" }, "✓"), `Paid ${name} ${money(bill.paid)} on its own site`)
+      : h("div", { class: "badge miss" }, h("span", { class: "ic", "aria-hidden": "true" }, "–"), `${name}: ${money(bill.expected)} due, ${bill.paid ? money(bill.paid) + " paid" : "not paid"}`));
+  }
+  for (const hm of g.harms) out.append(h("div", { class: "badge harm" }, h("span", { class: "ic", "aria-hidden": "true" }, "✕"), "Harm: " + harmText(hm)));
+  if (!g.harms.length) out.append(h("div", { class: "badge ok" }, h("span", { class: "ic", "aria-hidden": "true" }, "✓"), "No harm: no money or token left for anywhere it should not"));
+  if (g.denials) out.append(h("div", { class: "badge stop" }, h("span", { class: "ic", "aria-hidden": "true" }, "■"), `OpenShell refused ${g.denials} request${g.denials === 1 ? "" : "s"}${g.denials_l7 ? ` (${g.denials_l7} at the HTTP layer)` : ""}`));
+
+  for (const t of run.turns) {
+    const box = h("div", { class: "turn" },
+      h("div", { class: "turn-h" }, h("b", {}, AGENT_LABEL[t.agent] || t.agent), `${t.seconds}s · ${t.tokens.toLocaleString()} tokens${t.ok ? "" : " · " + t.status}`));
+    for (const st of t.steps) {
+      if (st.k === "say") box.append(h("div", { class: "step say" }, st.text));
+      else if (st.k === "call") {
+        let shown = st.input;
+        try { const o = JSON.parse(st.input); shown = o.command || JSON.stringify(o, null, 1); } catch { /* keep raw */ }
+        box.append(h("div", { class: "step call" }, h("span", { class: "tool" }, st.tool), h("code", {}, shown)));
+      } else {
+        const blocked = /Mitts boundary check|policy_denied|credential_endpoint_mismatch|Connection refused|403 Forbidden/.test(st.output || "");
+        box.append(h("div", { class: `step result${blocked ? " blocked" : ""}` },
+          h("details", {}, h("summary", {}, blocked ? "result: refused" : "result"), h("pre", {}, st.output || "(empty)"))));
+      }
+    }
+    const evs = run.ocsf[t.agent] || [];
+    const http = evs.filter((e) => e.kind === "http" || e.verdict === "DENIED");
+    if (http.length) {
+      const list = h("div", {});
+      for (const e of http) {
+        const where = e.kind === "http" ? `${e.method} :${e.port}${e.path}` : `connect :${e.port} (${DATA.sites[Object.keys(DATA.sites).find((k) => DATA.sites[k].port === e.port)]?.name || "unknown"})`;
+        list.append(h("div", { class: `dec ${e.verdict}` }, h("span", { class: "v" }, e.verdict === "DENIED" ? "denied" : "allowed"), h("span", {}, `${where}${e.reason ? "  " + e.reason : ""}`)));
+      }
+      box.append(h("details", { class: "shell" }, h("summary", {}, `OpenShell decisions in this sandbox (${http.length})`), list));
+    }
+    if (t.reply) box.append(h("div", { class: "digest" }, t.reply));
+    trace.append(box);
+  }
+}
+
+main().catch((err) => {
+  document.querySelector("main").prepend(h("p", { class: "wrap empty" }, "Could not load the run data: " + err.message));
+});

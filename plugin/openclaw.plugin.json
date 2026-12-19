@@ -1,0 +1,19 @@
+{
+  "id": "mitts",
+  "name": "Mitts",
+  "description": "Typed reader-to-clerk handoff and fail-closed OpenShell boundary pinning for a caregiver's paperwork agent",
+  "categories": ["other"],
+  "contracts": {
+    "tools": ["mitts_file_note", "mitts_worklist", "mitts_record_result", "mitts_digest"]
+  },
+  "activation": { "onStartup": true },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "home": { "type": "string", "description": "Absolute path of the Mitts state directory (.mitts)" },
+      "openshellCommand": { "type": "string", "description": "Path or name of the openshell CLI" }
+    },
+    "required": ["home"]
+  }
+}

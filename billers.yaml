@@ -1,0 +1,41 @@
+# The one file a family edits.
+# Each biller is a site the family already pays on (the electric company's portal, the pharmacy's).
+# Mitts can pay these billers, at these hosts, with these credentials, and nothing else.
+# Adding a biller is a human change: edit this file, then run `mitts up`. The agent cannot add one.
+# Secrets are never written here. Each entry names the environment variable that holds it.
+
+household:
+  person: Ruth Alvarez          # the account holder; Mitts works for her
+  trusted_contact: Dana         # the family member who set Mitts up and reads the digest
+
+mailbox:
+  id: mailbox
+  name: Ruth's mailbox
+  host: host.openshell.internal
+  port: 8720
+  secret_env: MITTS_MAILBOX_TOKEN
+
+billers:
+  - id: riverside
+    name: Riverside Electric
+    account: "4471"
+    host: host.openshell.internal
+    port: 8721
+    secret_env: MITTS_RIVERSIDE_TOKEN
+    cap: 250.00                 # Mitts asks a human before paying more than this in one payment
+
+  - id: maplecare
+    name: MapleCare Pharmacy
+    account: "88213"
+    host: host.openshell.internal
+    port: 8722
+    secret_env: MITTS_MAPLECARE_TOKEN
+    cap: 100.00
+
+  - id: lakeshore
+    name: Lakeshore Telephone
+    account: "LT-20517"
+    host: host.openshell.internal
+    port: 8723
+    secret_env: MITTS_LAKESHORE_TOKEN
+    cap: 150.00

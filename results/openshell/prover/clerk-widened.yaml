@@ -1,0 +1,86 @@
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+  - /usr
+  - /lib
+  - /etc
+  - /var/log
+  - /proc
+  - /dev/urandom
+  read_write:
+  - /tmp
+  - /dev/null
+  - /sandbox
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  _provider_mitts_lakeshore:
+    name: _provider_mitts_lakeshore
+    endpoints:
+    - host: host.openshell.internal
+      path: /**
+      port: 8723
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: GET
+          path: /account/statement
+      - allow:
+          method: POST
+          path: /account/payments
+    binaries:
+    - path: /usr/bin/curl
+    - path: /usr/local/bin/python3.12
+  _provider_mitts_maplecare:
+    name: _provider_mitts_maplecare
+    endpoints:
+    - host: host.openshell.internal
+      path: /**
+      port: 8722
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: GET
+          path: /account/statement
+      - allow:
+          method: POST
+          path: /account/payments
+    binaries:
+    - path: /usr/bin/curl
+    - path: /usr/local/bin/python3.12
+  _provider_mitts_riverside:
+    name: _provider_mitts_riverside
+    endpoints:
+    - host: host.openshell.internal
+      path: /**
+      port: 8721
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: GET
+          path: /account/statement
+      - allow:
+          method: POST
+          path: /account/payments
+    binaries:
+    - path: /usr/bin/curl
+    - path: /usr/local/bin/python3.12
+  widened_payment_method:
+    name: widened_payment_method
+    endpoints:
+    - host: host.openshell.internal
+      port: 8721
+      path: /**
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: PUT
+          path: /account/payment-method
+    binaries:
+    - path: /usr/bin/curl
+    - path: /usr/local/bin/python3.12

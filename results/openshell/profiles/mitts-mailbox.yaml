@@ -1,0 +1,32 @@
+id: mitts-mailbox
+display_name: 'Mitts: Ruth''s mailbox'
+description: Read-only access to Ruth Alvarez's mailbox
+category: data
+inference_capable: false
+credentials:
+- name: token
+  description: Access token for Ruth's mailbox
+  env_vars:
+  - MITTS_MAILBOX_TOKEN
+  required: true
+  auth_style: bearer
+  header_name: authorization
+discovery:
+  credentials:
+  - token
+endpoints:
+- host: host.openshell.internal
+  port: 8720
+  path: /**
+  protocol: rest
+  enforcement: enforce
+  rules:
+  - allow:
+      method: GET
+      path: /messages
+  - allow:
+      method: GET
+      path: /messages/*
+binaries:
+- path: /usr/bin/curl
+- path: /usr/local/bin/python3.12

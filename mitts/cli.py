@@ -174,6 +174,10 @@ def cmd_report(paths: Paths, args) -> None:
     if args.copy_runs:
         dst = paths.results / "runs"
         dst.mkdir(exist_ok=True)
+        keep = {f"{r['run_id']}.json" for r in [*runs, *stress_runs]}
+        for old in dst.glob("*.json"):
+            if old.name not in keep:  # a run that was set aside since the last copy
+                old.unlink()
         for r in [*runs, *stress_runs]:
             (dst / f"{r['run_id']}.json").write_text(json.dumps(r, indent=1))
     print(md)

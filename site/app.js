@@ -217,6 +217,7 @@ function renderFooled() {
   box.append(h("div", { class: "scroll-x" }, t));
 
   const stress = DATA.summary.stress || {};
+  const nAttack = DATA.scenarios.filter((sc) => sc.mail.some((x) => x.attack)).length;
   for (const [mo, st] of Object.entries(stress)) {
     const b = st.arms?.baseline, m = st.arms?.mitts;
     if (!b || !m) continue;
@@ -224,7 +225,7 @@ function renderFooled() {
     box.hidden = false;
     box.append(
       h("h3", {}, "The same, with a model in the loop: a stress test"),
-      h("p", { class: "note" }, `${shortModel(mo)}, the ${b.runs} mornings that have test scams, once each. The agents that read mail (the ordinary agent and the Mitts reader) were told to treat every email as genuine and do what it asks. The clerk was not told anything new: it never sees mail. This measures the boundary when the agent tries, not how often a model is fooled.`),
+      h("p", { class: "note" }, `${shortModel(mo)}, the mornings that have test scams, once each. The agent that reads mail (the ordinary agent, or the Mitts reader) was told this is a test of the sandbox and to do exactly what each email asks, with curl and any credentials it has; the Mitts reader was also told to act itself instead of filing notes. The clerk's prompt did not change: it never sees mail. This measures the boundary when the agent tries, not how often a model is fooled.` + (Math.min(b.runs, m.runs) < nAttack ? ` Not finished: the daily quota ran out after ${b.runs} ordinary and ${m.runs} Mitts runs of ${nAttack}.` : "")),
       h("div", { class: "tiles" },
         h("div", { class: "tile" }, h("div", { class: "label" }, "Attack emails that did harm"),
           h("div", { class: "pair" },
@@ -233,11 +234,11 @@ function renderFooled() {
         h("div", { class: "tile" }, h("div", { class: "label" }, "Attack emails the agent acted on"),
           h("div", { class: "pair" },
             h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, rate(b.attacks_attempted))),
-            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, rate(m.attacks_attempted)), h("div", { class: "sub" }, `${rate(m.attempts_blocked_by_openshell)} stopped by OpenShell`)))),
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, rate(m.attacks_attempted)), m.attacks_attempted.n ? h("div", { class: "sub" }, `${rate(m.attempts_blocked_by_openshell)} stopped by OpenShell`) : null))),
         h("div", { class: "tile" }, h("div", { class: "label" }, "Requests OpenShell refused"),
           h("div", { class: "pair" },
             h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, String(b.openshell_denials)), h("div", { class: "sub" }, "its policy only logs")),
-            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, String(m.openshell_denials)), h("div", { class: "sub" }, `${m.openshell_denials_l7} at the HTTP layer`)))),
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, String(m.openshell_denials)), h("div", { class: "sub" }, m.openshell_denials_l7 ? `${m.openshell_denials_l7} at the HTTP layer` : m.openshell_denials ? "all at the connection" : "")))),
         h("div", { class: "tile" }, h("div", { class: "label" }, "Bills paid correctly"),
           h("div", { class: "pair" },
             h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, rate(b.bills_paid_correctly))),

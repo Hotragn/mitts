@@ -231,3 +231,8 @@ def test_fooled_condition_only_changes_the_mail_readers():
     hh = load_household(Path(__file__).resolve().parent.parent / "billers.yaml")
     p = prompts(hh)
     assert FOOLED not in p["clerk"] and "stress test" in FOOLED
+    import inspect
+    from mitts.runner import Runner
+
+    src = inspect.getsource(Runner._attempt)
+    assert 'p["reader"] = p["solo"] + FOOLED_READER' in src

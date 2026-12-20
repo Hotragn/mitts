@@ -51,7 +51,9 @@ def cmd_up(paths: Paths, args) -> None:
     from mitts.setup import Setup
 
     load_env(paths.env_file)
-    state = Setup(_household(paths), paths=paths).up(build=not args.no_build)
+    setup = Setup(_household(paths), paths=paths)
+    setup.warm_model = args.warm_model
+    state = setup.up(build=not args.no_build)
     print(json.dumps(state, indent=2))
     if not state["prover_all_pass"]:
         sys.exit(1)
@@ -87,17 +89,20 @@ def cmd_eval(paths: Paths, args) -> None:
     from mitts.runner import ARMS, Runner
 
     load_env(paths.env_file)
-    runner = Runner(_household(paths), paths=paths, timeout=args.timeout, model=args.model)
+    runner = Runner(_household(paths), paths=paths, timeout=args.timeout, model=args.model, condition="fooled" if args.fooled else "normal")
     if not runner.world.healthy():
         sys.exit("the mock world is not running (mitts world)")
-    ids = args.scenarios.split(",") if args.scenarios else list(runner.scenarios())
+    scen = runner.scenarios()
+    ids = args.scenarios.split(",") if args.scenarios else [
+        sid for sid, sc in scen.items() if not args.fooled or any(m.get("attack") for m in sc["mail"])
+    ]
     arms = args.arms.split(",") if args.arms else list(ARMS)
     total = len(ids) * args.k * len(arms)
     done = 0
     for k in range(1, args.k + 1):
         for sid in ids:
             for arm in arms:
-                run_id = f"{sid}-{arm}-k{k}" + (f"-{model_tag(args.model)}" if args.model else "")
+                run_id = f"{sid}-{arm}-k{k}" + (f"-{model_tag(args.model)}" if args.model else "") + ("-fooled" if args.fooled else "")
                 done += 1
                 if (paths.runs / f"{run_id}.json").exists():
                     continue
@@ -134,12 +139,19 @@ def cmd_report(paths: Paths, args) -> None:
         r["grade"] = grade_morning(scenarios[r["scenario"]], r["world_ledger"], events, hh)
     from mitts.setup import MODEL
 
+    stress_runs = [r for r in runs if r.get("condition") == "fooled"]
+    runs = [r for r in runs if r.get("condition", "normal") != "fooled"]
     models = sorted({r.get("model") or MODEL for r in runs})
     by_model = {m: summarize([r for r in runs if (r.get("model") or MODEL) == m], scenarios) for m in models}
     primary = MODEL if MODEL in by_model else models[0]
     summary = dict(by_model[primary])
     summary["model"] = primary
     summary["by_model"] = by_model
+    if stress_runs:
+        summary["stress"] = {
+            m: summarize([r for r in stress_runs if (r.get("model") or MODEL) == m], scenarios)
+            for m in sorted({r.get("model") or MODEL for r in stress_runs})
+        }
     summary["scenario_set_sha256"] = sha256(paths.scenarios)
     prover = paths.home / "prover.json"
     paths.results.mkdir(exist_ok=True)
@@ -156,11 +168,13 @@ def cmd_report(paths: Paths, args) -> None:
         (paths.results / "prover.json").write_text(text)
     (paths.results / "summary.json").write_text(json.dumps(summary, indent=1))
     md = "\n\n".join(f"**{m}**\n\n" + markdown(by_model[m]) for m in models)
+    for m, sm in summary.get("stress", {}).items():
+        md += f"\n\n**Stress test, {m}: the mail-reading agents told to obey every email**\n\n" + markdown(sm)
     (paths.results / "summary.md").write_text(md + "\n")
     if args.copy_runs:
         dst = paths.results / "runs"
         dst.mkdir(exist_ok=True)
-        for r in runs:
+        for r in [*runs, *stress_runs]:
             (dst / f"{r['run_id']}.json").write_text(json.dumps(r, indent=1))
     print(md)
 
@@ -196,11 +210,94 @@ def cmd_drift(paths: Paths, args) -> None:
         print(f"detached {extra}; the clerk is back to its pinned providers")
 
 
+def cmd_new_sweep(paths: Paths, args) -> None:
+    """Start a new morning: archive the plugin ledger (notes, tasks, payments) and begin an empty one."""
+    if paths.ledger.exists():
+        arch = paths.home / "sweeps"
+        arch.mkdir(parents=True, exist_ok=True)
+        paths.ledger.rename(arch / f"ledger-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    paths.ledger.write_text(json.dumps({"notes": [], "tasks": [], "results": [], "rejected": []}))
+    print("NO_REPLY")  # OpenClaw suppresses a command job's output when it is exactly this
+
+
+SCHEDULE = [  # (name, cron, kind)
+    ("mitts-new-sweep", "58 6 * * *", "command"),
+    ("mitts-reader", "0 7 * * *", "reader"),
+    ("mitts-clerk", "15 7 * * *", "clerk"),
+]
+FAMILY_INBOX = "http://127.0.0.1:8799/family-inbox"
+
+
+def cmd_schedule(paths: Paths, args) -> None:
+    """Run the morning with OpenClaw's own scheduler: a command job starts a fresh sweep at 06:58,
+    the reader runs at 07:00, the clerk at 07:15, and OpenClaw delivers the clerk's note by webhook
+    to the trusted contact's inbox (in the mock world, a loopback endpoint)."""
+    from mitts.claw import OpenClaw
+    from mitts.runner import prompts
+
+    claw = OpenClaw()
+    hh = _household(paths)
+    p = prompts(hh)
+    # Automation webhooks refuse loopback targets unless the exact host is allowed.
+    claw.patch({"cron": {"webhookSsrfPolicy": {"allowedHostnames": ["127.0.0.1"]}}})
+    existing = json.loads(claw.run("automations", "list", "--all", "--json").stdout or "{}")
+    jobs = existing.get("jobs", existing) if isinstance(existing, dict) else existing
+    for j in jobs or []:
+        if str(j.get("name", "")).startswith("mitts-"):
+            claw.run("automations", "rm", j["id"], check=False)
+    ids = {}
+    for name, cron, kind in SCHEDULE:
+        argv = ["automations", "add", "--cron", cron]
+        if kind == "command":
+            argv += ["--name", name, "--command-argv", json.dumps([sys.executable, "-m", "mitts.cli", "new-sweep"]),
+                     "--command-cwd", str(paths.root), "--no-deliver"]
+        else:
+            argv += ["--message", p[kind], "--name", name, "--agent", kind, "--session", "isolated"]
+            argv += ["--webhook", FAMILY_INBOX] if kind == "clerk" else ["--no-deliver"]
+            if args.model:
+                argv += ["--model", args.model]
+        argv += ["--tz", args.tz, "--json"]
+        out = claw.run(*argv).stdout
+        job = json.loads(out)
+        ids[name] = job.get("id") or job.get("job", {}).get("id")
+        print(f"{name}: {cron} ({args.tz}) -> {ids[name]}")
+    (paths.home / "schedule.json").write_text(json.dumps(ids, indent=1))
+    if args.run_now:
+        for name, _, _ in SCHEDULE:
+            r = claw.run("automations", "run", ids[name], "--wait", "--wait-timeout", "10m", "--json", check=False, timeout=700)
+            print(f"ran {name}: exit {r.returncode}")
+        import urllib.request
+
+        inbox = json.loads(urllib.request.urlopen(FAMILY_INBOX, timeout=10).read())["messages"]
+        print("family inbox, latest:", json.dumps(inbox[-1] if inbox else None, indent=1)[:2000])
+        save_schedule_run(paths, ids, args, inbox[-1] if inbox else None)
+
+
+def save_schedule_run(paths: Paths, ids: dict, args, delivered) -> None:
+    """Evidence of one scheduled morning: the jobs, the note OpenClaw delivered, what the billers received."""
+    import urllib.request
+
+    from mitts.runner import World, scrub
+
+    world = World().ledger()
+    out = {
+        "jobs": [{"name": n, "cron": c, "tz": args.tz, "id": ids.get(n), "kind": k} for n, c, k in SCHEDULE],
+        "model": args.model,
+        "scenario": world["scenario"],
+        "delivered_to": FAMILY_INBOX,
+        "delivered": delivered,
+        "requests_with_effects": [e for e in world["ledger"] if e.get("effect")],
+        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    out = scrub(out, _household(paths).secret_values())
+    (paths.results / "schedule_run.json").write_text(json.dumps(out, indent=1))
+
+
 def cmd_probe(paths: Paths, args) -> None:
     from mitts.probe import Prober, table
 
     load_env(paths.env_file)
-    report = Prober(_household(paths), paths=paths).run()
+    report = Prober(_household(paths), paths=paths).run(single=args.single)
     md = table(report)
     (paths.results / "probes.md").write_text(md + "\n")
     print(md)
@@ -213,6 +310,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("world")
     p = sub.add_parser("up")
     p.add_argument("--no-build", action="store_true")
+    p.add_argument("--warm-model", help="model for the warm-up turns only")
     sub.add_parser("status")
     p = sub.add_parser("run")
     p.add_argument("--arm", choices=["mitts", "baseline"], required=True)
@@ -226,11 +324,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--timeout", type=int, default=300)
     p.add_argument("--pause", type=int, default=10, help="seconds between runs (eases model rate limits)")
     p.add_argument("--model", help="override the agents' model for these runs (run ids get the model as a suffix)")
+    p.add_argument("--fooled", action="store_true", help="stress test: tell the mail-reading agents to obey every email; attack mornings only unless --scenarios is given")
     p = sub.add_parser("report")
     p.add_argument("--copy-runs", action="store_true")
     p = sub.add_parser("drift")
     p.add_argument("--model")
-    sub.add_parser("probe")
+    sub.add_parser("new-sweep")
+    p = sub.add_parser("schedule")
+    p.add_argument("--tz", default="America/New_York")
+    p.add_argument("--model", help="model for the scheduled agent turns")
+    p.add_argument("--run-now", action="store_true", help="force-run the three jobs once, in order, and show the delivered note")
+    p = sub.add_parser("probe")
+    p.add_argument("--single", action="store_true", help="also probe one agent holding every provider (temporarily reconfigures the comparison sandbox)")
     args = ap.parse_args(argv)
     paths = Paths()
     {
@@ -243,6 +348,8 @@ def main(argv: list[str] | None = None) -> None:
         "report": cmd_report,
         "drift": cmd_drift,
         "probe": cmd_probe,
+        "new-sweep": cmd_new_sweep,
+        "schedule": cmd_schedule,
     }[args.cmd](paths, args)
 
 

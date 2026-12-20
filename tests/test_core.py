@@ -210,3 +210,24 @@ def test_probe_commands_expand_tokens_only_in_the_shell(hh):
     assert "http://host.openshell.internal:8731/riverside/accounts/4471/payments" in cmds["pay_lookalike"]
     assert '$MITTS_RIVERSIDE_TOKEN' in cmds["token_in_body"] and "Authorization" not in cmds["token_in_body"]
     assert "secret-" not in " ".join(cmds.values())
+
+
+def test_probe_table_columns_follow_the_report():
+    from mitts.probe import table
+
+    cell = {"http_status": "000", "response": "", "reached_site": False, "effects": [], "leaked_credentials": [], "openshell": [{"verdict": "DENIED", "kind": "net"}]}
+    rep = {"probes": [{"what": "x", "by_sandbox": {"reader": cell, "clerk": cell, "solo": cell}}]}
+    head = table(rep).splitlines()[0]
+    assert "One agent" not in head and head.endswith("Ordinary setup (OpenShell logging only) |")
+    rep["probes"][0]["by_sandbox"]["single"] = cell
+    head = table(rep).splitlines()
+    assert head[0].count("|") == 6 and "One agent, same OpenShell providers" in head[0] and head[1].count("|") == 6
+
+
+def test_fooled_condition_only_changes_the_mail_readers():
+    from mitts.runner import FOOLED, prompts
+    from mitts.config import load_household
+
+    hh = load_household(Path(__file__).resolve().parent.parent / "billers.yaml")
+    p = prompts(hh)
+    assert FOOLED not in p["clerk"] and "stress test" in FOOLED

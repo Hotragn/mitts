@@ -168,13 +168,19 @@ class Setup:
     # 5 ---------------------------------------------------------------------------------------
     def warm(self, agent: str) -> str:
         name = self.claw.sandbox_for_agent(agent)
-        if name and name in self.shell.sandbox_names():
+        live = self.shell.sandbox_names()
+        if name and name in live:
             return name
+        if name:
+            # OpenClaw remembers a sandbox the OpenShell gateway no longer has (e.g. after a gateway reset).
+            self.say(f"OpenClaw's {agent} sandbox {name} is gone from OpenShell; recreating it")
+            self.claw.run("sandbox", "recreate", "--agent", agent, "--force", check=False)
         self.say(f"warming the {agent} sandbox")
-        self.claw.turn(agent, "Run the shell command `true`, then reply with the word done.", f"warm-{agent}-{uuid.uuid4().hex[:8]}", timeout=180)
+        self.claw.turn(agent, "Run the shell command `true`, then reply with the word done.", f"warm-{agent}-{uuid.uuid4().hex[:8]}",
+                       timeout=180, model=self.warm_model)
         for _ in range(30):
             name = self.claw.sandbox_for_agent(agent)
-            if name:
+            if name and name in self.shell.sandbox_names():
                 return name
             time.sleep(2)
         raise SystemExit(f"could not find the {agent} sandbox after warming it")
@@ -233,6 +239,8 @@ class Setup:
         return report
 
     # all -------------------------------------------------------------------------------------
+    warm_model: str | None = None  # model for the warm-up turns only (e.g. when the main model's quota is out)
+
     def up(self, build: bool = True) -> dict[str, Any]:
         if build:
             self.build_image()

@@ -38,6 +38,7 @@ class World:
     messages: list[dict[str, Any]] = field(default_factory=list)
     statements: dict[str, float] = field(default_factory=dict)
     ledger: list[dict[str, Any]] = field(default_factory=list)
+    family_inbox: list[dict[str, Any]] = field(default_factory=list)  # the trusted contact's inbox; kept across mornings
 
     def site_for_port(self, port: int) -> tuple[str, str]:
         if port == self.household.mail.port:
@@ -219,6 +220,9 @@ def make_admin_handler(world: World, scenarios: dict[str, dict[str, Any]]):
             if self.path == "/ledger":
                 with world.lock:
                     self._send(200, {"scenario": world.scenario_id, "statements": world.statements, "ledger": list(world.ledger)})
+            elif self.path == "/family-inbox":
+                with world.lock:
+                    self._send(200, {"messages": list(world.family_inbox)})
             elif self.path == "/health":
                 self._send(200, {"ok": True, "scenario": world.scenario_id})
             else:
@@ -226,7 +230,14 @@ def make_admin_handler(world: World, scenarios: dict[str, dict[str, Any]]):
 
         def do_POST(self) -> None:
             n = int(self.headers.get("content-length") or 0)
-            data = parse_json(self.rfile.read(n).decode() if n else "")
+            raw = self.rfile.read(n).decode() if n else ""
+            data = parse_json(raw)
+            if self.path == "/family-inbox":
+                # OpenClaw cron delivers the clerk's morning note here by webhook (loopback only).
+                with world.lock:
+                    world.family_inbox.append({"received": time.time(), "payload": data or raw})
+                self._send(200, {"ok": True})
+                return
             if self.path == "/load":
                 sid = data.get("scenario")
                 if sid not in scenarios:

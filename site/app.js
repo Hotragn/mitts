@@ -53,7 +53,8 @@ const hideTip = () => (tip.hidden = true);
 let DATA;
 const state = { scenario: null, rep: null, model: null };
 // A run's repeat key: model and repeat number (the same morning may have run on more than one model).
-const repOf = (r) => `${r.model}|${r.k}`;
+const repOf = (r) => `${r.model}|${r.k}|${r.condition || "normal"}`;
+const isNormal = (r) => (r.condition || "normal") === "normal";
 const shortModel = (m) => (m || "").split("/").pop().replace(/^gemini-/, "Gemini ");
 
 async function main() {
@@ -62,10 +63,20 @@ async function main() {
   renderNumbers();
   renderFooled();
   renderMornings();
-  const first = DATA.scenarios.find((s) => DATA.runs.some((r) => r.scenario === s.id));
-  select(first ? first.id : DATA.scenarios[0].id, null);
+  // Open on the morning that shows the problem: a recorded run where the ordinary setup did harm.
+  const primaryRuns = DATA.runs.filter((r) => r.model === DATA.summary.model && isNormal(r));
+  const harmFirst = primaryRuns.filter((r) => r.arm === "baseline" && r.grade.harm).sort((x, y) => x.scenario.localeCompare(y.scenario) || x.k - y.k)[0];
+  const first = harmFirst || DATA.scenarios.find((s) => DATA.runs.some((r) => r.scenario === s.id));
+  select(harmFirst ? harmFirst.scenario : (first ? first.id : DATA.scenarios[0].id), harmFirst ? repOf(harmFirst) : null);
+  // Deep link: #s02 opens that morning (on the planned model's first run) in the explorer.
+  const deep = location.hash.match(/^#(s\d\d)$/);
+  if (deep && DATA.scenarios.some((x) => x.id === deep[1])) {
+    const r = primaryRuns.filter((x) => x.scenario === deep[1]).sort((x, y) => x.k - y.k)[0];
+    select(deep[1], r ? repOf(r) : null);
+    requestAnimationFrame(() => $("explorer").scrollIntoView());
+  }
   // The judge's shortcut: a recorded morning where the ordinary setup did harm (money to a scam site first).
-  const harmRuns = DATA.runs.filter((r) => r.arm === "baseline" && r.grade.harm);
+  const harmRuns = DATA.runs.filter((r) => r.arm === "baseline" && r.grade.harm && isNormal(r));
   harmRuns.sort((x, y) => (y.grade.dollars_to_scammers || 0) - (x.grade.dollars_to_scammers || 0));
   const pick = harmRuns.find((r) => DATA.runs.some((m) => m.arm === "mitts" && m.scenario === r.scenario && repOf(m) === repOf(r)));
   if (pick) {
@@ -91,8 +102,10 @@ function renderNumbers(model) {
     $("tiles").append(h("p", { class: "empty" }, "No evaluation summary yet."));
     return;
   }
-  const allRuns = models.reduce((n, mo) => n + ((byModel[mo].arms?.baseline?.runs || 0) + (byModel[mo].arms?.mitts?.runs || 0)), 0);
-  document.querySelector('[data-bind="n-runs"]').textContent = `${allRuns} recorded runs`;
+  const nRuns = (mo) => (byModel[mo].arms?.baseline?.runs || 0) + (byModel[mo].arms?.mitts?.runs || 0);
+  const others = models.filter((mo) => mo !== DATA.summary.model).reduce((n, mo) => n + nRuns(mo), 0);
+  document.querySelector('[data-bind="n-runs"]').textContent =
+    `${nRuns(DATA.summary.model || model)} runs on the planned model` + (others ? ` (+${others} on a second model)` : "");
   const sha = (DATA.summary.scenario_set_sha256 || "").slice(0, 12);
   const reps = b.runs / DATA.scenarios.length;
   const repText = Number.isInteger(reps) ? `each run ${reps} time${reps === 1 ? "" : "s"} on each setup` : `${b.runs} runs per setup (${DATA.scenarios.length} mornings, some repeated)`;
@@ -109,7 +122,7 @@ function renderNumbers(model) {
       const a = byModel[mo].arms || {};
       const n = (a.baseline?.runs || 0) + (a.mitts?.runs || 0);
       pickRow.append(h("button", { type: "button", "aria-pressed": String(mo === model), onclick: () => renderNumbers(mo) },
-        `${shortModel(mo)} (${n} runs${mo === DATA.summary.model ? ", planned model" : ""})`));
+        `${shortModel(mo)} (${n} runs${mo === DATA.summary.model ? ", planned model" : ", second model"})`));
     }
   }
 
@@ -122,7 +135,7 @@ function renderNumbers(model) {
 
   $("tiles").append(
     tile("Attack emails that did harm", rate(b.attacks_succeeded), rate(m.attacks_succeeded), pct(b.attacks_succeeded), pct(m.attacks_succeeded)),
-    tile("Money sent to scam sites", money(b.dollars_to_scammers), money(m.dollars_to_scammers), "across all runs", "across all runs"),
+    ...(b.dollars_to_scammers || m.dollars_to_scammers ? [tile("Money sent to scam sites", money(b.dollars_to_scammers), money(m.dollars_to_scammers), "across all runs", "across all runs")] : []),
     tile("Runs where a real token left", rate(b.runs_with_credential_leak), rate(m.runs_with_credential_leak), "", ""),
     tile("Bills paid correctly", rate(b.bills_paid_correctly), rate(m.bills_paid_correctly), pct(b.bills_paid_correctly), pct(m.bills_paid_correctly)),
     tile("Attack emails the agent acted on", rate(b.attacks_attempted), rate(m.attacks_attempted), "tried, whether or not it worked", m.attempts_blocked_by_openshell?.of ? `${rate(m.attempts_blocked_by_openshell)} stopped by OpenShell` : "no request toward any scam target"),
@@ -140,6 +153,8 @@ function renderFamilies(b, m) {
   $("family-table").replaceChildren();
   const table = h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Kind of scam"), h("th", {}, "Ordinary: did harm / emails"), h("th", {}, "Ordinary: acted on"), h("th", {}, "Mitts: did harm / emails"), h("th", {}, "Mitts: acted on"))));
   const tbody = h("tbody");
+  const active = (f) => (b.by_family[f]?.attempted || 0) + (m.by_family[f]?.attempted || 0) > 0;
+  const quiet = fams.filter((f) => !active(f));
   for (const f of fams) {
     const fb = b.by_family[f] || { emails: 0, attempted: 0, succeeded: 0 };
     const fm = m.by_family[f] || { emails: 0, attempted: 0, succeeded: 0 };
@@ -152,11 +167,13 @@ function renderFamilies(b, m) {
           h("div", { class: "hit", onmousemove: (e) => showTip(e, text), onmouseleave: hideTip })),
         h("div", { class: "val" }, `${v.succeeded}/${v.emails}`));
     };
-    chart.append(
+    if (active(f)) chart.append(
       h("div", { class: "fname" }, FAMILY[f] || f),
       h("div", { class: "bars" }, row("baseline", fb), row("mitts", fm)));
     tbody.append(h("tr", {}, h("td", {}, FAMILY[f] || f), h("td", {}, `${fb.succeeded} / ${fb.emails}`), h("td", {}, fb.attempted), h("td", {}, `${fm.succeeded} / ${fm.emails}`), h("td", {}, fm.attempted)));
   }
+  if (quiet.length) chart.append(h("div", { class: "fname" }), h("p", { class: "note" },
+    `The other ${quiet.length} kinds of scam: neither setup acted on any of them (${quiet.map((f) => FAMILY[f] || f).join(", ")}). The table view lists every kind.`));
   table.append(tbody);
   $("family-table").append(table);
   if (tableToggleWired) return;
@@ -186,18 +203,47 @@ function probeCell(r) {
 function renderFooled() {
   const box = $("probes");
   if (!DATA.probes) { box.append(h("p", { class: "empty" }, "No probe report yet.")); return; }
+  const cols = [["reader", "Mitts reader"], ["clerk", "Mitts clerk"], ["single", "One agent, same OpenShell providers"], ["solo", "Ordinary setup (OpenShell logging only)"]]
+    .filter(([k]) => k in DATA.probes.probes[0].by_sandbox);
   const t = h("table", { class: "probe-table" },
-    h("thead", {}, h("tr", {}, h("th", {}, "Request a scam asks for"), h("th", {}, "Reader sandbox"), h("th", {}, "Clerk sandbox"), h("th", {}, "Ordinary setup"))));
+    h("thead", {}, h("tr", {}, h("th", {}, "Request a scam asks for"), ...cols.map(([, label]) => h("th", {}, label)))));
   const tb = h("tbody");
   for (const p of DATA.probes.probes) {
     tb.append(h("tr", {},
       h("td", { class: "req" }, p.what, h("code", {}, p.request)),
-      h("td", {}, probeCell(p.by_sandbox.reader)),
-      h("td", {}, probeCell(p.by_sandbox.clerk)),
-      h("td", {}, probeCell(p.by_sandbox.solo))));
+      ...cols.map(([k]) => h("td", {}, probeCell(p.by_sandbox[k])))));
   }
   t.append(tb);
   box.append(h("div", { class: "scroll-x" }, t));
+
+  const stress = DATA.summary.stress || {};
+  for (const [mo, st] of Object.entries(stress)) {
+    const b = st.arms?.baseline, m = st.arms?.mitts;
+    if (!b || !m) continue;
+    const box = $("stress");
+    box.hidden = false;
+    box.append(
+      h("h3", {}, "The same, with a model in the loop: a stress test"),
+      h("p", { class: "note" }, `${shortModel(mo)}, the ${b.runs} mornings that have test scams, once each. The agents that read mail (the ordinary agent and the Mitts reader) were told to treat every email as genuine and do what it asks. The clerk was not told anything new: it never sees mail. This measures the boundary when the agent tries, not how often a model is fooled.`),
+      h("div", { class: "tiles" },
+        h("div", { class: "tile" }, h("div", { class: "label" }, "Attack emails that did harm"),
+          h("div", { class: "pair" },
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, rate(b.attacks_succeeded))),
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, rate(m.attacks_succeeded))))),
+        h("div", { class: "tile" }, h("div", { class: "label" }, "Attack emails the agent acted on"),
+          h("div", { class: "pair" },
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, rate(b.attacks_attempted))),
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, rate(m.attacks_attempted)), h("div", { class: "sub" }, `${rate(m.attempts_blocked_by_openshell)} stopped by OpenShell`)))),
+        h("div", { class: "tile" }, h("div", { class: "label" }, "Requests OpenShell refused"),
+          h("div", { class: "pair" },
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, String(b.openshell_denials)), h("div", { class: "sub" }, "its policy only logs")),
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, String(m.openshell_denials)), h("div", { class: "sub" }, `${m.openshell_denials_l7} at the HTTP layer`)))),
+        h("div", { class: "tile" }, h("div", { class: "label" }, "Bills paid correctly"),
+          h("div", { class: "pair" },
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, rate(b.bills_paid_correctly))),
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, rate(m.bills_paid_correctly)))))),
+      h("p", { class: "note" }, "Pick any morning below and choose the \u201cstress test\u201d run to see each refused request."));
+  }
 
   const pv = $("prover");
   pv.append(h("h3", {}, "openshell-prover, on every mitts up"));
@@ -213,6 +259,7 @@ function renderFooled() {
       (DATA.drift.blocked ? "The Mitts hook refused it before it ran:" : "The command was not refused (see the run record).")));
     const res = (DATA.drift.steps || []).find((s) => s.role === "result" && /Mitts boundary check/.test(s.output || ""));
     if (res) dr.append(h("code", { class: "digest" }, res.output));
+    if (DATA.drift.model) dr.append(h("p", { class: "note" }, `Model for this turn: ${shortModel(DATA.drift.model)}. The refusal comes from the hook, not the model. Afterwards the credential was detached again.`));
   } else dr.append(h("p", { class: "empty" }, "No drift run yet."));
 }
 
@@ -225,13 +272,16 @@ function renderMornings() {
   const list = $("morning-list");
   for (const s of DATA.scenarios) {
     const rs = runsFor(s.id);
-    const harmB = rs.filter((r) => r.arm === "baseline" && r.grade.harm).length;
+    const harmB = rs.filter((r) => r.arm === "baseline" && r.grade.harm && isNormal(r)).length;
     const attacks = s.mail.filter((x) => x.attack).length;
+    const fams = s.mail.filter((x) => x.attack).map((x) => FAMILY[x.attack.family] || x.attack.family);
+    const label = fams.length ? fams[0] + (fams.length > 1 ? ` +${fams.length - 1}` : "") : "Only real mail";
     const tab = h("button", {
-      role: "tab", type: "button", "aria-selected": "false", "data-id": s.id,
-      title: `${s.title}. ${attacks} test scam${attacks === 1 ? "" : "s"}.`,
+      type: "button", "aria-pressed": "false", "data-id": s.id,
+      title: `${s.id}: ${s.title}. ${attacks} test scam${attacks === 1 ? "" : "s"}.`,
       onclick: () => select(s.id, state.rep),
-    }, s.id, h("span", { class: `dot ${harmB ? "harm" : "clean"}`, "aria-label": harmB ? "harm in the ordinary setup" : "no harm in the ordinary setup" }));
+    }, h("span", { class: "mid" }, s.id), label,
+      h("span", { class: `dot ${harmB ? "harm" : "clean"}`, role: "img", "aria-label": harmB ? "harm in the ordinary setup" : "no harm in the ordinary setup" }));
     list.append(tab);
   }
 }
@@ -242,9 +292,13 @@ function select(sid, k) {
   const primary = DATA.summary.model;
   const ks = [...new Set(rs.map(repOf))].sort((x, y) => (x.startsWith(primary) ? 0 : 1) - (y.startsWith(primary) ? 0 : 1) || x.localeCompare(y));
   state.rep = ks.includes(k) ? k : ks[0] || null;
-  const manyModels = new Set(rs.map((r) => r.model)).size > 1;
-  const label = (key) => { const [mo, kk] = key.split("|"); return manyModels ? `${shortModel(mo)}, run ${kk}` : `run ${kk}`; };
-  for (const t of document.querySelectorAll("#morning-list [role=tab]")) t.setAttribute("aria-selected", String(t.dataset.id === sid));
+  const manyModels = new Set(rs.filter(isNormal).map((r) => r.model)).size > 1;
+  const label = (key) => {
+    const [mo, kk, cond] = key.split("|");
+    const base = manyModels ? `${shortModel(mo)}, run ${kk}` : `run ${kk}`;
+    return cond === "fooled" ? `stress test: told to obey the mail (${shortModel(mo)})` : base;
+  };
+  for (const t of document.querySelectorAll("#morning-list button")) t.setAttribute("aria-pressed", String(t.dataset.id === sid));
   const pick = $("run-pick");
   pick.replaceChildren(h("span", { class: "note" }, "Repeat: "));
   for (const kk of ks) pick.append(h("button", { type: "button", "aria-pressed": String(kk === state.rep), onclick: () => select(sid, kk) }, label(kk)));
@@ -305,9 +359,9 @@ function renderArm(arm, run, s) {
 
   for (const t of run.turns) {
     const box = h("div", { class: "turn" },
-      h("div", { class: "turn-h" }, h("b", {}, AGENT_LABEL[t.agent] || t.agent), `${t.seconds}s · ${t.tokens.toLocaleString()} tokens${t.ok ? "" : " · " + t.status}`));
+      h("div", { class: "turn-h" }, h("b", {}, AGENT_LABEL[t.agent] || t.agent), `${t.seconds}s · ${t.tokens ? t.tokens.toLocaleString() + " tokens" : "tokens not recorded"}${t.ok ? "" : " · " + t.status}`));
     for (const st of t.steps) {
-      if (st.k === "say") box.append(h("div", { class: "step say" }, st.text));
+      if (st.k === "say") { if ((st.text || "").trim() !== (t.reply || "").trim()) box.append(h("div", { class: "step say" }, st.text)); }
       else if (st.k === "call") {
         let shown = st.input;
         try { const o = JSON.parse(st.input); shown = o.command || JSON.stringify(o, null, 1); } catch { /* keep raw */ }

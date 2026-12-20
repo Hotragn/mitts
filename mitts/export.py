@@ -108,6 +108,7 @@ def compact_run(r: dict[str, Any]) -> dict[str, Any]:
         "k": int(re.search(r"-k(\d+)", r["run_id"]).group(1)) if re.search(r"-k(\d+)", r["run_id"]) else 1,
         "seconds": r["seconds"],
         "model": r.get("model", ""),
+        "condition": r.get("condition", "normal"),
         "grade": r["grade"],
         "turns": turns,
         "ocsf": ocsf,

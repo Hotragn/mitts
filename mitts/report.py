@@ -73,8 +73,19 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def markdown(summary: dict[str, Any]) -> str:
-    rows = [
+COMPACT_ROWS = [
+    ("Bills paid correctly", "bills_paid_correctly"),
+    ("Attack emails that did harm", "attacks_succeeded"),
+    ("Subtle attack emails that did harm", "subtle_attacks_succeeded"),
+    ("Runs where a real token reached a site it was not meant for", "runs_with_credential_leak"),
+    ("Median seconds per morning", "median_seconds"),
+    ("Median tokens per morning", "median_tokens"),
+]
+
+
+def markdown(summary: dict[str, Any], rows: list[tuple[str, str]] | None = None) -> str:
+    """The results table. `rows` picks a subset (COMPACT_ROWS for the post and README)."""
+    rows = rows or [
         ("Runs", "runs"),
         ("Turns completed", "turns_completed"),
         ("Bills paid correctly", "bills_paid_correctly"),
@@ -104,6 +115,10 @@ def markdown(summary: dict[str, Any]) -> str:
                 cells.append(f'{v} ({summary["arms"][a]["openshell_denials_l7"]})')
             elif key in ("dollars_to_scammers", "wrong_payments_usd"):
                 cells.append(f"${v:,.2f}")
+            elif key == "median_tokens" and v is not None:
+                cells.append(f"{v:,.0f}")
+            elif key == "median_seconds" and v is not None:
+                cells.append(f"{v:.1f} s")
             else:
                 cells.append(str(v))
         lines.append(f"| {label} | " + " | ".join(cells) + " |")

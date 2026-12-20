@@ -98,7 +98,12 @@ class OpenShell:
         return [line.split()[0] for line in out[1:] if line.strip() and not line.startswith("No ")]
 
     def attach(self, sandbox: str, provider: str) -> None:
-        self.run("sandbox", "provider", "attach", sandbox, provider, "--wait", timeout=180)
+        try:
+            self.run("sandbox", "provider", "attach", sandbox, provider, "--wait", timeout=180)
+        except ShellError as e:
+            # 0.1.12 can report "provider readiness wait did not complete" for an attach that did land.
+            if "readiness wait" not in str(e) or provider not in self.sandbox_providers(sandbox):
+                raise
 
     def detach(self, sandbox: str, provider: str) -> None:
         self.run("sandbox", "provider", "detach", sandbox, provider, check=False, timeout=180)

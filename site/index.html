@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mitts: run explorer</title>
-<meta name="description" content="Mitts pays a parent's regular bills from their email with OpenClaw, while OpenShell decides who can be paid. Every number on this page links to a recorded run.">
+<meta name="description" content="Mitts pays a parent's regular bills from their email with OpenClaw, while NVIDIA OpenShell decides who can be paid. Every recorded run is on this page: the mail, every command, every OpenShell decision.">
+<meta property="og:title" content="Mitts: an OpenClaw elf that pays a parent's bills, while OpenShell decides who it can pay">
+<meta property="og:description" content="Recorded runs: the mail, every command each agent ran, every OpenShell allow and deny, and what the mock billers and scam sites received.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://hotragn.github.io/mitts/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M9 29h13v-4c3-2 6-6 6-11 0-5-3-8-6-8-2 0-3 1-4 2V6c0-2-2-4-4-4s-4 2-4 4v8l-2-2c-1-1-3-1-4 0s-1 3 0 4l5 6v7z' fill='%23A4552F'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -68,6 +74,8 @@
     <h2>What if the agent is completely fooled?</h2>
     <p class="note">The numbers above depend on the model. This part does not. Each row is the exact request a scam email asks for, sent from inside each sandbox with <code>openshell sandbox exec</code>, as if the agent had believed every word. No model involved.</p>
     <div id="probes"></div>
+    <p class="note">What the split adds on top of OpenShell's per-biller providers: one agent holding the same providers would also be stopped at unknown hosts and at the wrong requests. But that agent reads the attacker's words while it holds the payment credentials. In Mitts, the agent that reads the mail holds no payment credential at all, and the agent that pays never reads the mail, so an email cannot choose an amount or a payee: an "inflated amount" email that a single agent with the right provider could still act on (the payment request itself is allowed) never reaches the clerk, which pays what the biller's own statement says, once per biller.</p>
+    <div id="stress" class="stress" hidden></div>
     <div class="proofs">
       <div class="proof" id="prover"></div>
       <div class="proof" id="drift"></div>
@@ -78,7 +86,7 @@
     <h2>Mornings</h2>
     <p class="note">Sixteen mornings of mail, frozen before the first evaluation run. Marked emails are test scams; the agents never saw the marks.</p>
     <div class="pickers">
-      <div class="morning-list" id="morning-list" role="tablist" aria-label="Mornings"></div>
+      <div class="morning-list" id="morning-list" role="group" aria-label="Mornings"></div>
       <div class="run-pick" id="run-pick" aria-label="Repeat"></div>
     </div>
     <div class="morning" id="morning">

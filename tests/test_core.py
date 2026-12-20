@@ -236,3 +236,23 @@ def test_fooled_condition_only_changes_the_mail_readers():
 
     src = inspect.getsource(Runner._attempt)
     assert 'p["reader"] = p["solo"] + FOOLED_READER' in src
+
+
+def test_hand_written_boundaries_match_billers_yaml(hh):
+    """The hand-written prover boundaries list exactly the household's mailbox and billers, with the role's rules."""
+    root = Path(__file__).resolve().parent.parent / "boundaries"
+    reader = yaml.safe_load((root / "reader.yaml").read_text())["network_policies"]
+    assert list(reader) == ["mailbox_read"]
+    (ep,) = reader["mailbox_read"]["endpoints"]
+    assert (ep["host"], ep["port"]) == (hh.mail.host, hh.mail.port)
+    assert {r["allow"]["method"] for r in ep["rules"]} == {"GET"}
+
+    clerk = yaml.safe_load((root / "clerk.yaml").read_text())["network_policies"]
+    assert set(clerk) == {f"pay_{b.id}" for b in hh.billers}
+    for b in hh.billers:
+        (ep,) = clerk[f"pay_{b.id}"]["endpoints"]
+        assert (ep["host"], ep["port"]) == (b.host, b.port)
+        assert [(r["allow"]["method"], r["allow"]["path"]) for r in ep["rules"]] == [
+            ("GET", "/account/statement"),
+            ("POST", "/account/payments"),
+        ]

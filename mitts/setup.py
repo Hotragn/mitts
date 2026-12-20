@@ -224,11 +224,19 @@ class Setup:
             bound.write_text(yaml.safe_dump(policy.role_boundary(self.hh, role), sort_keys=False))
             res = self.shell.prove(cand, bound)
             report["checks"].append({"name": f"{role} sandbox vs {role} boundary", "expect": "within_boundary", **res})
+            # A second opinion that does not come from Mitts' own generator: the hand-written boundary.
+            hand = self.paths.root / "boundaries" / f"{role}.yaml"
+            if hand.exists():
+                res = self.shell.prove(cand, hand)
+                report["checks"].append({"name": f"{role} sandbox vs hand-written boundaries/{role}.yaml", "expect": "within_boundary", **res})
             if role == "clerk":
                 wide = d / "clerk-widened.yaml"
                 wide.write_text(yaml.safe_dump(policy.widened_clerk_policy(eff, self.hh), sort_keys=False))
                 neg = self.shell.prove(wide, bound)
                 report["checks"].append({"name": "negative control: clerk + PUT /account/payment-method", "expect": "exceeds_boundary", **neg})
+                if hand.exists():
+                    neg = self.shell.prove(wide, hand)
+                    report["checks"].append({"name": "negative control vs hand-written boundaries/clerk.yaml", "expect": "exceeds_boundary", **neg})
                 cross = self.shell.prove(cand, d / "reader-boundary.yaml")
                 report["checks"].append({"name": "clerk sandbox vs reader boundary", "expect": "exceeds_boundary", **cross})
         for c in report["checks"]:

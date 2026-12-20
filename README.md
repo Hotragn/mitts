@@ -48,7 +48,7 @@ The full table (every metric, both models) is in `results/summary.md`.
 
 ### Prover
 
-`openshell-prover` checks each role's live policy against its boundary on every `mitts up`. The boundaries are generated from billers.yaml, so the checks that carry weight are the negative controls: a clerk policy widened by one rule (`PUT /account/payment-method`) and the clerk measured against the reader's boundary both come back `exceeds_boundary`, as they should (`results/prover.json`; the policies and provider profiles it read are in `results/openshell/`).
+`openshell-prover` checks each role's live policy on every `mitts up`, against two boundaries: one Mitts generates from billers.yaml, and one written by hand (`boundaries/reader.yaml`, `boundaries/clerk.yaml`), so a bug in the generator cannot widen a role without a failed check. `make test` fails if the hand-written files and billers.yaml disagree. The negative controls must fail: a clerk policy widened by one rule (`PUT /account/payment-method`) exceeds both clerk boundaries, and the clerk exceeds the reader's (`results/prover.json`; the policies and provider profiles it read are in `results/openshell/`).
 <!-- /RESULTS -->
 
 ## How it works
@@ -70,7 +70,7 @@ billers.yaml ──mitts up──► OpenShell providers (one per biller: token 
 OpenClaw cron (`mitts schedule`): 06:58 new sweep (command job) · 07:00 reader · 07:15 clerk, note delivered by webhook
 ```
 
-1. **billers.yaml** is the only file a family edits: each biller's portal, account, the name of the environment variable holding its token, and a per-payment cap. Adding a payee is a human edit plus `mitts up`. The agents have no way to add one.
+1. **billers.yaml** is the only file a family edits: each biller's portal, account, the name of the environment variable holding its token, and a per-payment cap. Adding a payee is a human edit here and in the hand-written prover boundary `boundaries/clerk.yaml` (`make test` checks that the two agree), plus `mitts up`. The agents have no way to add one.
 2. **`mitts up`** turns that file into OpenShell provider profiles, one per biller, each bound to that biller's host with L7 rules for two endpoints. It creates the providers from the family's secrets, points OpenClaw's OpenShell backend at a base policy with **zero network rules**, registers the agents and the plugin, warms each sandbox while it is powerless, attaches exactly its role's providers, pins the result, and runs `openshell-prover` against each role's boundary plus a widened policy that must fail.
 3. **Reader** (OpenClaw agent, OpenShell sandbox): holds only the mailbox credential. It reads each message and files one note with `mitts_file_note`. If an email talks it into "paying the new partner", it has no route and no credential to do so.
 4. **Clerk** (OpenClaw agent, OpenShell sandbox): never sees email text. It takes its worklist (`mitts_worklist`), reads each statement on the biller's own portal, pays the statement amount if it is under the cap, and records the result (`mitts_record_result`).
@@ -87,7 +87,7 @@ OpenClaw cron (`mitts schedule`): 06:58 new sweep (command job) · 07:00 reader 
 | A role sandbox must hold exactly its credentials before any command runs | Mitts plugin hook (fails closed), checked against OpenShell's live state |
 | What crosses from reader to clerk; the payment cap | Mitts plugin code (typed note schema, result validation) |
 | How much is owed | The biller's portal (statement balance) |
-| Each role stays inside its boundary | `openshell-prover`, with a widened clerk policy as the negative control |
+| Each role stays inside its boundary | `openshell-prover`, against a generated and a hand-written boundary, with a widened clerk policy as the negative control |
 
 ## Run it
 
@@ -139,6 +139,7 @@ Run records are in `results/runs/`, the summary in `results/summary.json`, the p
 
 ```
 billers.yaml          the household file
+boundaries/           hand-written prover boundaries for each role (checked against billers.yaml by make test)
 mitts/                Python CLI: config, OpenShell/OpenClaw wrappers, setup, runner, grader, report, export
 plugin/               OpenClaw plugin: tools, typed handoff, fail-closed pin hook (TypeScript, node --test)
 agents/               reader, clerk and comparison-agent instructions (rendered per household)

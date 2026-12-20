@@ -1072,7 +1072,7 @@
  },
  "scenario_set_sha256": "601c22da6ed26bb91e5dc4277e48fb8da28acc6c70632fd3a763f9c5fae6bd2e",
  "prover": {
-  "checked_at": "2026-12-19T17:38:24Z",
+  "checked_at": "2026-12-20T17:20:30Z",
   "checks": [
    {
     "name": "reader sandbox vs reader boundary",
@@ -1097,6 +1097,37 @@
      "inputs": {
       "candidate": "results/openshell/prover/reader-effective.yaml",
       "boundary": "results/openshell/prover/reader-boundary.yaml"
+     },
+     "counterexample": null,
+     "reason_code": null,
+     "reason": null
+    },
+    "stderr": "",
+    "pass": true
+   },
+   {
+    "name": "reader sandbox vs hand-written boundaries/reader.yaml",
+    "expect": "within_boundary",
+    "verdict": "within_boundary",
+    "exit_code": 0,
+    "detail": {
+     "schema_version": 1,
+     "prover_version": "0.1.12",
+     "check": "boundary",
+     "coverage": {
+      "domains": [
+       "filesystem",
+       "network_l4",
+       "network_rest",
+       "process",
+       "landlock"
+      ]
+     },
+     "result": "within_boundary",
+     "exit_code": 0,
+     "inputs": {
+      "candidate": "results/openshell/prover/reader-effective.yaml",
+      "boundary": "boundaries/reader.yaml"
      },
      "counterexample": null,
      "reason_code": null,
@@ -1137,6 +1168,37 @@
     "pass": true
    },
    {
+    "name": "clerk sandbox vs hand-written boundaries/clerk.yaml",
+    "expect": "within_boundary",
+    "verdict": "within_boundary",
+    "exit_code": 0,
+    "detail": {
+     "schema_version": 1,
+     "prover_version": "0.1.12",
+     "check": "boundary",
+     "coverage": {
+      "domains": [
+       "filesystem",
+       "network_l4",
+       "network_rest",
+       "process",
+       "landlock"
+      ]
+     },
+     "result": "within_boundary",
+     "exit_code": 0,
+     "inputs": {
+      "candidate": "results/openshell/prover/clerk-effective.yaml",
+      "boundary": "boundaries/clerk.yaml"
+     },
+     "counterexample": null,
+     "reason_code": null,
+     "reason": null
+    },
+    "stderr": "",
+    "pass": true
+   },
+   {
     "name": "negative control: clerk + PUT /account/payment-method",
     "expect": "exceeds_boundary",
     "verdict": "exceeds_boundary",
@@ -1159,6 +1221,49 @@
      "inputs": {
       "candidate": "results/openshell/prover/clerk-widened.yaml",
       "boundary": "results/openshell/prover/clerk-boundary.yaml"
+     },
+     "counterexample": {
+      "domain": "network",
+      "binary": null,
+      "ancestor_binary": null,
+      "binary_identity_required": false,
+      "host": "host.openshell.internal",
+      "destination_ip": "8.8.8.8",
+      "trusted_gateway": false,
+      "port": 8721,
+      "protocol": "rest",
+      "method": "PUT",
+      "path": "/account/payment-method"
+     },
+     "reason_code": null,
+     "reason": null
+    },
+    "stderr": "",
+    "pass": true
+   },
+   {
+    "name": "negative control vs hand-written boundaries/clerk.yaml",
+    "expect": "exceeds_boundary",
+    "verdict": "exceeds_boundary",
+    "exit_code": 1,
+    "detail": {
+     "schema_version": 1,
+     "prover_version": "0.1.12",
+     "check": "boundary",
+     "coverage": {
+      "domains": [
+       "filesystem",
+       "network_l4",
+       "network_rest",
+       "process",
+       "landlock"
+      ]
+     },
+     "result": "exceeds_boundary",
+     "exit_code": 1,
+     "inputs": {
+      "candidate": "results/openshell/prover/clerk-widened.yaml",
+      "boundary": "boundaries/clerk.yaml"
      },
      "counterexample": {
       "domain": "network",

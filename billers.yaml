@@ -1,7 +1,7 @@
 # The one file a family edits.
 # Each biller is a site the family already pays on (the electric company's portal, the pharmacy's).
 # Mitts can pay these billers, at these hosts, with these credentials, and nothing else.
-# Adding a biller is a human change: edit this file, then run `mitts up`. The agent cannot add one.
+# Adding a biller is a human change: edit this file and boundaries/clerk.yaml, then run `mitts up`. The agent cannot add one.
 # Secrets are never written here. Each entry names the environment variable that holds it.
 
 household:

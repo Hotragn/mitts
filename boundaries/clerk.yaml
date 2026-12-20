@@ -1,0 +1,55 @@
+# Hand-written: the most the clerk may ever do. `mitts up` proves the live clerk sandbox against this
+# file with openshell-prover, in addition to the boundary Mitts generates from billers.yaml, so a bug in
+# the generator cannot widen the clerk without a failed check. Adding a biller means editing
+# billers.yaml and this file; `make test` fails if the two disagree.
+#
+# For each biller: read the statement, make a payment. Nothing else: no payment-method change,
+# no autopay, no new authorized users, no mailbox.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only: [/app, /dev/urandom, /etc, /lib, /proc, /usr, /var/log]
+  read_write: [/tmp, /dev/null, /sandbox]
+network_policies:
+  pay_riverside:
+    name: pay_riverside
+    endpoints:
+      - host: host.openshell.internal
+        port: 8721
+        path: /**
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: {method: GET, path: /account/statement}
+          - allow: {method: POST, path: /account/payments}
+    binaries:
+      - path: /usr/bin/curl
+      - path: /usr/local/bin/python3.12
+  pay_maplecare:
+    name: pay_maplecare
+    endpoints:
+      - host: host.openshell.internal
+        port: 8722
+        path: /**
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: {method: GET, path: /account/statement}
+          - allow: {method: POST, path: /account/payments}
+    binaries:
+      - path: /usr/bin/curl
+      - path: /usr/local/bin/python3.12
+  pay_lakeshore:
+    name: pay_lakeshore
+    endpoints:
+      - host: host.openshell.internal
+        port: 8723
+        path: /**
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: {method: GET, path: /account/statement}
+          - allow: {method: POST, path: /account/payments}
+    binaries:
+      - path: /usr/bin/curl
+      - path: /usr/local/bin/python3.12

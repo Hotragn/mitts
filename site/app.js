@@ -68,10 +68,11 @@ async function main() {
   const harmFirst = primaryRuns.filter((r) => r.arm === "baseline" && r.grade.harm).sort((x, y) => x.scenario.localeCompare(y.scenario) || x.k - y.k)[0];
   const first = harmFirst || DATA.scenarios.find((s) => DATA.runs.some((r) => r.scenario === s.id));
   select(harmFirst ? harmFirst.scenario : (first ? first.id : DATA.scenarios[0].id), harmFirst ? repOf(harmFirst) : null);
-  // Deep link: #s02 opens that morning (on the planned model's first run) in the explorer.
-  const deep = location.hash.match(/^#(s\d\d)$/);
+  // Deep link: #s02 opens that morning (on the planned model's first run); #s01-stress opens its stress-test run.
+  const deep = location.hash.match(/^#(s\d\d)(-stress)?$/);
   if (deep && DATA.scenarios.some((x) => x.id === deep[1])) {
-    const r = primaryRuns.filter((x) => x.scenario === deep[1]).sort((x, y) => x.k - y.k)[0];
+    const pool = deep[2] ? DATA.runs.filter((x) => !isNormal(x)) : primaryRuns;
+    const r = pool.filter((x) => x.scenario === deep[1]).sort((x, y) => x.k - y.k)[0];
     select(deep[1], r ? repOf(r) : null);
     requestAnimationFrame(() => $("explorer").scrollIntoView());
   }

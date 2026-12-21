@@ -1072,7 +1072,7 @@
  },
  "scenario_set_sha256": "601c22da6ed26bb91e5dc4277e48fb8da28acc6c70632fd3a763f9c5fae6bd2e",
  "prover": {
-  "checked_at": "2026-12-20T17:20:30Z",
+  "checked_at": "2026-12-21T05:59:17Z",
   "checks": [
    {
     "name": "reader sandbox vs reader boundary",

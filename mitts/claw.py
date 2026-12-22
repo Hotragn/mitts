@@ -74,7 +74,7 @@ class OpenClaw:
 
     def sandbox_labels(self) -> dict[str, str]:
         """Map OpenClaw session keys to the OpenShell sandbox names that back them."""
-        proc = self.run("sandbox", "list", "--json", timeout=60)
+        proc = self.run("sandbox", "list", "--json", timeout=180)
         data = json.loads(proc.stdout)
         items = (data.get("containers") or data.get("sandboxes") or []) if isinstance(data, dict) else data
         out = {}

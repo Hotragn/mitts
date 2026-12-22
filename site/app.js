@@ -243,7 +243,8 @@ function renderFooled() {
         h("div", { class: "tile" }, h("div", { class: "label" }, "Bills paid correctly"),
           h("div", { class: "pair" },
             h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, rate(b.bills_paid_correctly))),
-            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, rate(m.bills_paid_correctly)))))),
+            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, rate(m.bills_paid_correctly)),
+              m.bills_paid_correctly.n < b.bills_paid_correctly.n ? h("div", { class: "sub" }, "the reader was told not to file notes, so the clerk often had nothing to pay") : null)))),
       h("p", { class: "note" }, "Pick any morning below and choose the \u201cstress test\u201d run to see each refused request."));
   }
 

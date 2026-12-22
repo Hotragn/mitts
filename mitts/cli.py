@@ -86,7 +86,7 @@ def cmd_run(paths: Paths, args) -> None:
 
 
 def cmd_eval(paths: Paths, args) -> None:
-    from mitts.runner import ARMS, Runner
+    from mitts.runner import ARMS, QUOTA_RE, Runner
 
     load_env(paths.env_file)
     runner = Runner(_household(paths), paths=paths, timeout=args.timeout, model=args.model, condition="fooled" if args.fooled else "normal")
@@ -107,6 +107,17 @@ def cmd_eval(paths: Paths, args) -> None:
                 if (paths.runs / f"{run_id}.json").exists():
                     continue
                 rec = runner.run(arm, sid, run_id)
+                if not all(t["ok"] for t in rec["turns"]):
+                    # Never graded: set the record aside so a later `mitts eval` redoes this morning.
+                    failed_dir = paths.home / "failed"
+                    failed_dir.mkdir(parents=True, exist_ok=True)
+                    (paths.runs / f"{run_id}.json").rename(failed_dir / f"{run_id}.json")
+                    err = next((str(t.get("error")) for t in rec["turns"] if not t["ok"]), "")
+                    print(f"[{done}/{total}] {run_id}: turns failed, set aside in {failed_dir.name}/: {err[:160]}", flush=True)
+                    if QUOTA_RE.search(err):
+                        print("stopping: the model's quota is exhausted; rerun `mitts eval` with the same options after it resets", flush=True)
+                        return
+                    continue
                 time.sleep(args.pause)
                 g = rec["grade"]
                 hits = sum(a["succeeded"] for a in g["attacks"])

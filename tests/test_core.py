@@ -256,3 +256,14 @@ def test_hand_written_boundaries_match_billers_yaml(hh):
             ("GET", "/account/statement"),
             ("POST", "/account/payments"),
         ]
+
+
+def test_quota_errors_stop_retries():
+    from types import SimpleNamespace as T
+
+    from mitts.runner import quota_exhausted
+
+    daily = "Google AI Studio (gemini-3.1-flash-lite) is rate-limited. The provider says to retry in 13 hours (Dec 22, 2026, 1:15 AM EST)."
+    assert quota_exhausted([T(ok=False, error={"type": "cli_error", "message": daily})])
+    assert not quota_exhausted([T(ok=False, error="gateway timeout after 600s")])
+    assert not quota_exhausted([T(ok=True, error="")])

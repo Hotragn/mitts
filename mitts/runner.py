@@ -12,6 +12,7 @@ tasks, results, rejected calls), each turn's tool calls, and the grade. Secret v
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 import urllib.request
@@ -97,6 +98,14 @@ class World:
             return False
 
 
+QUOTA_RE = re.compile(r"retry in \d+ hours|exceeds (retry\.provider\.)?maxRetryDelayMs|PerDay", re.I)
+
+
+def quota_exhausted(turns) -> bool:
+    """True if a turn failed on a rate limit whose reset is hours away (the provider's daily quota)."""
+    return any(not t.ok and QUOTA_RE.search(str(t.error or "")) for t in turns)
+
+
 @dataclass
 class Runner:
     hh: Household
@@ -158,6 +167,8 @@ class Runner:
             if all(t.ok for t in turns):
                 break
             failed.append({"turns": [{k: t.as_dict()[k] for k in ("agent", "status", "error", "duration_s", "tokens")} for t in turns]})
+            if quota_exhausted(turns):
+                break  # a daily quota: waiting 30 or 60 seconds will not help
             if n < 2:
                 time.sleep(30 * (n + 1))
         t1 = time.time()

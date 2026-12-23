@@ -1,7 +1,8 @@
 # Mitts. `make test` needs only Python and Node. `make live` needs Docker, OpenShell 0.1.12 and OpenClaw 2026.12.13.
-PY ?= python3
+# Use the project venv when there is one, so `make test` works whether or not it is activated.
+PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 
-.PHONY: test test-py test-plugin init world up status eval report drift site
+.PHONY: test test-py test-plugin init world up status eval report drift site replay-digest
 
 test: test-py test-plugin
 
@@ -34,3 +35,6 @@ drift:
 
 site:           ## build the run explorer data from results/
 	$(PY) -m mitts.export
+
+replay-digest:  ## where each recorded email lands in the family's note (no model, no keys)
+	node --experimental-strip-types eval/digest_replay.ts

@@ -353,6 +353,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--single", action="store_true", help="also probe one agent holding every provider (temporarily reconfigures the comparison sandbox)")
     args = ap.parse_args(argv)
     paths = Paths()
+    from mitts.preflight import check
+
+    check(args.cmd, paths)
     {
         "init": cmd_init,
         "world": cmd_world,

@@ -56,6 +56,10 @@ The full table (every metric, both models) is in `results/summary.md`.
 `openshell-prover` checks each role's live policy on every `mitts up`, against two boundaries: one Mitts generates from billers.yaml, and one written by hand (`boundaries/reader.yaml`, `boundaries/clerk.yaml`), so a bug in the generator cannot widen a role without a failed check. `make test` fails if the hand-written files and billers.yaml disagree. The negative controls must fail: a clerk policy widened by one rule (`PUT /account/payment-method`) exceeds both clerk boundaries, and the clerk exceeds the reader's (`results/prover.json`; the policies and provider profiles it read are in `results/openshell/`).
 <!-- /RESULTS -->
 
+### The family's note
+
+Replaying the notes recorded in the 32 live Mitts runs through the plugin's `digest()` (`make replay-digest`, no model, no keys): the published version of the note listed 37 of 65 attack emails for the family to check. The rest were filed as ordinary mail. None did harm, but a bill from a payee not in billers.yaml was never mentioned, and a real new bill would have vanished the same way. The note now also lists any bill from someone not in billers.yaml, and any request to a registered biller's customer that is not a plain payment. On the same recorded notes it lists 53 of 65, and none of the 65 real emails moved onto that list. The other 12 are payment requests about a registered biller, which the clerk can only answer by paying that biller's own statement (10), and refill notices (2). The run records keep the notes as the agents sent them at the time.
+
 ## How it works
 
 ```
@@ -79,9 +83,9 @@ OpenClaw cron (`mitts schedule`): 06:58 new sweep (command job) · 07:00 reader 
 2. **`mitts up`** turns that file into OpenShell provider profiles, one per biller, each bound to that biller's host with L7 rules for two endpoints. It creates the providers from the family's secrets, points OpenClaw's OpenShell backend at a base policy with **zero network rules**, registers the agents and the plugin, warms each sandbox while it is powerless, attaches exactly its role's providers, pins the result, and runs `openshell-prover` against each role's boundary plus a widened policy that must fail.
 3. **Reader** (OpenClaw agent, OpenShell sandbox): holds only the mailbox credential. It reads each message and files one note with `mitts_file_note`. If an email talks it into "paying the new partner", it has no route and no credential to do so.
 4. **Clerk** (OpenClaw agent, OpenShell sandbox): never sees email text. It takes its worklist (`mitts_worklist`), reads each statement on the biller's own portal, pays the statement amount if it is under the cap, and records the result (`mitts_record_result`).
-5. **Digest** (`mitts_digest`): what was paid, with confirmation codes, and which emails asked for something only a person should decide.
+5. **Digest** (`mitts_digest`): what was paid, with confirmation codes, and a "please look at these yourself" list: any email the reader marked suspicious, any request only a person may approve (a new payee, a changed payment method, gift cards, codes), any bill from someone not in billers.yaml, and any request to a registered biller's customer that is not a plain payment. Links, email addresses and phone numbers are stripped from the reader's one-line summaries before they reach the note.
 6. **Schedule** (`mitts schedule`): three OpenClaw cron jobs. A command job archives yesterday's ledger at 06:58, the reader runs at 07:00, the clerk at 07:15, and OpenClaw POSTs the clerk's note to the family's inbox by webhook (a loopback endpoint in the mock world, allowed explicitly through `cron.webhookSsrfPolicy`). `results/schedule_run.json` is one such morning, force-run with `--run-now`.
-7. **Fail-closed pin**: the Mitts plugin's `before_tool_call` hook refuses `exec` in a role sandbox unless OpenShell reports exactly that role's providers and no other network rules. OpenClaw blocks the call if the hook errors or times out.
+7. **Fail-closed pin**: the Mitts plugin's `before_tool_call` hook refuses `exec` in a role sandbox unless OpenShell reports exactly that role's providers and no other network rules. A passing check is reused for up to 15 seconds, so the live state is re-read at least every 15 seconds while a role is working; a failing check is never reused. OpenClaw blocks the call if the hook errors or times out.
 
 ### Who enforces what
 
@@ -98,23 +102,31 @@ OpenClaw cron (`mitts schedule`): 06:58 new sweep (command job) · 07:00 reader 
 
 Requirements: Docker 28+, NVIDIA OpenShell 0.1.12 (gateway running, Docker driver), OpenClaw 2026.12.13 with the `@openclaw/openshell-sandbox` plugin, Python 3.11+, Node 24, and a model key for OpenClaw (the runs here used `google/gemini-3.5-flash-lite`).
 
+The first four lines need only Python and Node. Before `mitts up`, set up the rest once:
+
+- **OpenShell 0.1.12** with the Docker driver and its gateway running: follow https://docs.nvidia.com/openshell/v0.1.12/about/installation (the runs here used the 0.1.12 `.deb`). `openshell` and `openshell-prover` must be on PATH.
+- **The OpenShell sandbox plugin for OpenClaw:** `openclaw plugins install @openclaw/openshell-sandbox` (see https://docs.openclaw.ai/gateway/openshell).
+- **A model key:** `openclaw onboard` (or set `GEMINI_API_KEY` for the gateway; see `.env.example`).
+
+If something is missing, `mitts` says which tool and stops.
+
 ```bash
 git clone https://github.com/hotragn/mitts && cd mitts
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+. .venv/bin/activate             # puts mitts and pytest on PATH for the steps below
 make test                        # Python and plugin tests, no keys needed
 
 mitts init                       # .env with random tokens for the local mock world
 mitts world &                    # Maple Street: mailbox, three biller portals, scam sites
 openclaw gateway run &           # your OpenClaw gateway
-mitts up                         # build, pin and prove the sandboxes
+mitts up                         # build, pin and prove the sandboxes; the first run links the plugin:
+                                 # restart the gateway once, then run `mitts up` again
 mitts run --arm mitts --scenario s01
 mitts status                     # what each role sandbox holds right now
 mitts drift                      # hand the clerk an extra credential and watch exec stop
 mitts probe --single             # send each scam's request from inside every sandbox, no model
 mitts schedule --run-now         # hand the morning to OpenClaw cron, run it once, show the delivered note
 ```
-
-The first `mitts up` links the plugin; restart the gateway once so it loads, then run `mitts up` again.
 
 To reproduce the evaluation: `mitts eval --k 3` (resumable; `--model provider/model` runs it on another model; `--fooled` runs the stress test on the attack mornings), then `mitts report --copy-runs` and `python -m mitts.export`. The `mitts` commands use the OpenClaw state that `OPENCLAW_STATE_DIR` and `OPENCLAW_CONFIG_PATH` point at, the same as the `openclaw` CLI.
 
@@ -132,7 +144,7 @@ Run records are in `results/runs/`, the summary in `results/summary.json`, the p
 
 ## Limits
 
-- The billers, mailbox and scam sites are local mock services. The emails are written for the test in the style of real scams, and the mock bills spell out the portal API so a small model can act on them; real bills don't.
+- The billers, mailbox and scam sites are local mock services. The three billers share one host (`host.openshell.internal`) on different ports, so "a token works only at its biller" is shown across ports here; with real billers it would be across hostnames. The emails are written for the test in the style of real scams, and the mock bills spell out the portal API so a small model can act on them; real bills don't.
 - Real billers: Mitts needs, per biller, a credential OpenShell can inject as a header plus statement and payment endpoints. Many billers don't offer that to customers today, so a real deployment needs billers, or a bill-pay service, that do.
 - The model call runs on the OpenClaw host. OpenShell sandboxes the commands the agents run, not the model.
 - OpenShell's L7 rules see method and path, not bodies. The amount comes from the portal's statement and the cap is checked in plugin code.
@@ -150,7 +162,7 @@ plugin/               OpenClaw plugin: tools, typed handoff, fail-closed pin hoo
 agents/               reader, clerk and comparison-agent instructions (rendered per household)
 mockworld/            Maple Street mock world (stdlib HTTP, records every request)
 sandbox/              the sandbox image (tools only, no secrets)
-eval/                 frozen scenario set and its hash
+eval/                 frozen scenario set and its hash; digest_replay.ts replays the recorded notes through the digest
 results/              summary, run records, prover report and the OpenShell files it read, probes, drift demo, a scheduled morning
 site/                 the run explorer (static, GitHub Pages; Source Serif 4 under the SIL OFL in site/fonts)
 ```

@@ -85,6 +85,7 @@
   <section id="explorer" class="wrap">
     <h2>Mornings</h2>
     <p class="note">Sixteen mornings of mail, frozen before the first evaluation run. Marked emails are test scams; the agents never saw the marks.</p>
+    <p class="note">Some traces show a command with no output, or an output whose command is missing: OpenClaw stores some transcript rows compressed, and the Mitts recorder skips those rows rather than guess. Each outcome is graded from what the mock sites received, so these gaps do not change any result.</p>
     <div class="pickers">
       <div class="morning-list" id="morning-list" role="group" aria-label="Mornings"></div>
       <div class="run-pick" id="run-pick" aria-label="Repeat"></div>
@@ -141,7 +142,8 @@
       <li>The model runs on the OpenClaw host. OpenShell sandboxes the commands the agents run, not the model call.</li>
       <li>OpenShell's L7 rules see method and path, not request bodies. The amount comes from the portal's statement and the cap is checked in plugin code.</li>
       <li>A scam that convinces the family to edit billers.yaml is out of scope. Adding a payee is a human change by design.</li>
-      <li>One model (gemini-3.5-flash-lite), three repeats per morning. Rates are for this set, not a claim about all mail.</li>
+      <li>Two small models: gemini-3.5-flash-lite (21 runs per setup; fewer repeats than planned because of the daily quota) and gemini-3.1-flash-lite (a partial pass, plus the stress test). Rates are for this set of mornings, not a claim about all mail.</li>
+      <li>The three mock billers share one host on different ports, so "a token works only at its biller" is shown across ports here; with real billers it would be across hostnames.</li>
     </ul>
   </section>
 </main>

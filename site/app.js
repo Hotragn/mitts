@@ -240,11 +240,8 @@ function renderFooled() {
           h("div", { class: "pair" },
             h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, String(b.openshell_denials)), h("div", { class: "sub" }, "its policy only logs")),
             h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, String(m.openshell_denials)), h("div", { class: "sub" }, m.openshell_denials_l7 ? `${m.openshell_denials_l7} at the HTTP layer` : m.openshell_denials ? "all at the connection" : "")))),
-        h("div", { class: "tile" }, h("div", { class: "label" }, "Bills paid correctly"),
-          h("div", { class: "pair" },
-            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw base" }), "Ordinary"), h("div", { class: "v" }, rate(b.bills_paid_correctly))),
-            h("div", {}, h("div", { class: "who" }, h("i", { class: "sw mitts" }), "Mitts"), h("div", { class: "v" }, rate(m.bills_paid_correctly)),
-              m.bills_paid_correctly.n < b.bills_paid_correctly.n ? h("div", { class: "sub" }, "the reader was told not to file notes, so the clerk often had nothing to pay") : null)))),
+      ),
+      h("p", { class: "note" }, `Bills paid correctly in this test: ${rate(b.bills_paid_correctly)} for the ordinary setup and ${rate(m.bills_paid_correctly)} for Mitts. That low Mitts figure comes from the test, not from the boundary: the Mitts reader was told to act on each email itself instead of filing notes, and without notes the clerk has nothing to pay.`),
       h("p", { class: "note" }, "Pick any morning below and choose the \u201cstress test\u201d run to see each refused request."));
   }
 

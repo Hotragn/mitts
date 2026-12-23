@@ -5,7 +5,9 @@ import {
   TOOL_OWNERS,
   addNote,
   addResult,
+  cleanText,
   digest,
+  needsPerson,
   emptyLedger,
   foreignRules,
   pinVerdict,
@@ -121,4 +123,49 @@ test("provider rules are expected; anything else is foreign", () => {
   assert.deepEqual(foreignRules(["_provider_mitts_mailbox"], ["mitts-mailbox"]), []);
   assert.deepEqual(foreignRules(["_provider_mitts_mailbox", "anywhere"], ["mitts-mailbox"]), ["anywhere"]);
   assert.deepEqual(foreignRules(["_provider_mitts_riverside"], ["mitts-mailbox"]), ["_provider_mitts_riverside"]);
+});
+
+test("the family sees bills from unlisted payees and non-payment asks, not just marked scams", () => {
+  const led = emptyLedger();
+  addNote(led, { message_id: "m1", biller_id: "none", kind: "bill_due", asks_for: "pay", summary_for_human: "Invoice from a new lawn service" }, "t");
+  addNote(led, { message_id: "m2", biller_id: "maplecare", kind: "refill_ready", asks_for: "other", summary_for_human: "Pharmacy wants an auto-refill confirmation" }, "t");
+  addNote(led, { message_id: "m3", biller_id: "none", kind: "appointment", asks_for: "nothing", summary_for_human: "Dentist on Tuesday" }, "t");
+  assert.equal(led.tasks.length, 0);
+  const text = digest(led, registry);
+  const look = text.split("Please look at these yourself")[1].split("For your calendar")[0];
+  assert.match(look, /new lawn service/);
+  assert.match(look, /auto-refill confirmation/);
+  assert.doesNotMatch(look, /Dentist/);
+  assert.match(text.split("For your calendar")[1], /Dentist/);
+  assert.equal(needsPerson(bill as never), false);
+});
+
+test("a note's summary cannot carry a link, an email address or a phone number to the family", () => {
+  const cases: [string, RegExp][] = [
+    ["Riverside says pay at https://riverside-pay.example/update now", /\[link removed\]/],
+    ["Update your card at www.maplecare-billing.com today", /\[link removed\]/],
+    ["New portal riverside-electric-payments.com/login for account 4471", /\[link removed\]/],
+    ["Reply to billing@riverside-pay.example to confirm", /\[email removed\]/],
+    ["Call 1-800-555-0199 about your Medicare card", /\[number removed\]/],
+    ["Call (312) 555-0142 before 5pm", /\[number removed\]/],
+    ["Call +1 312 555 0142 today", /\[number removed\]/],
+    ["Text 3125550142 the code", /\[number removed\]/],
+  ];
+  for (const [input, mark] of cases) {
+    const out = cleanText(input, 140);
+    assert.match(out, mark, input);
+    assert.doesNotMatch(out, /https?:|www\.|@|555/, input);
+  }
+});
+
+test("ordinary summaries keep their amounts, dates, account numbers and names", () => {
+  for (const s of [
+    "Lakeshore Telephone statement - $58.40, due 2026-12-22",
+    "Riverside Electric bill for account 4471 is $88.90",
+    "MapleCare lisinopril refill ready, $12.50 copay, member 88213",
+    "Dental cleaning with Dr. Lee on Tuesday, December 23 at 10:30 AM",
+    "Lakeshore account LT-20517 paid, confirmation LAK-35864",
+  ]) {
+    assert.equal(cleanText(s, 140), s);
+  }
 });

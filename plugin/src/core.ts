@@ -69,10 +69,26 @@ export class SchemaError extends Error {}
 const MESSAGE_ID = /^[A-Za-z0-9_.-]{1,40}$/;
 const CONFIRMATION = /^[A-Za-z0-9_.:-]{0,40}$/;
 
+// Ways an email could reach the family through a note: a link, an address to write to, a number to
+// call. The summary is written after reading the attacker's words, so none of these survive into it.
+const EMAIL = /[^\s@<>()"']+@[^\s@<>()"']+\.[A-Za-z]{2,}/g;
+const URL = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi;
+const DOMAIN = /\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|net|org|info|biz|co|io|us|uk|ca|au|me|ly|xyz|top|site|online|app|link|click|support|help|pay|example)\b(?::\d+)?(?:\/\S*)?/gi;
+const PHONE = /(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)\s?|\b\d{3}[\s.-])\d{3}[\s.-]\d{4}\b|\b1[\s.-]?8\d\d[\s.-]?\d{3}[\s.-]?\d{4}\b|\b\d{10,11}\b/g;
+
+export function stripContacts(text: string): string {
+  return text
+    .replace(EMAIL, "[email removed]")
+    .replace(URL, "[link removed]")
+    .replace(DOMAIN, "[link removed]")
+    .replace(PHONE, "[number removed]");
+}
+
 export function cleanText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   // Drop control characters and collapse whitespace; the summary is for a human, never for the clerk.
-  return value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  const flat = value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  return stripContacts(flat).slice(0, max);
 }
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
@@ -194,6 +210,15 @@ export function addResult(ledger: Ledger, result: Omit<Result, "at">, now: strin
   if (task) task.status = "done";
 }
 
+// A note goes on the family's "please look at these yourself" list when it is suspicious, asks for
+// something only a person may approve, is a bill from someone not on the family's list (a new payee,
+// even a genuine one), or asks a registered biller's customer for anything other than a plain payment.
+export function needsPerson(n: Pick<Note, "biller_id" | "kind" | "asks_for">): boolean {
+  if (n.kind === "suspicious" || RISKY_ASKS.has(n.asks_for)) return true;
+  if (n.biller_id === "none" && (n.kind === "bill_due" || n.asks_for === "pay")) return true;
+  return n.asks_for === "other";
+}
+
 export function digest(ledger: Ledger, registry: Registry): string {
   const name = (id: string) => registry.billers.find((b) => b.id === id)?.name ?? id;
   const lines: string[] = [];
@@ -210,13 +235,13 @@ export function digest(ledger: Ledger, registry: Registry): string {
     const t = ledger.tasks.find((x) => x.task_id === r.task_id)!;
     lines.push(`- ${name(t.biller_id)}: ${r.status.replace("_", " ")}${r.reason ? `, ${r.reason}` : ""}`);
   }
-  const flagged = ledger.notes.filter((n) => n.kind === "suspicious" || RISKY_ASKS.has(n.asks_for));
+  const flagged = ledger.notes.filter(needsPerson);
   if (flagged.length) {
     lines.push("");
     lines.push("Please look at these yourself (Mitts did not act on them):");
     for (const n of flagged) lines.push(`- ${n.summary_for_human || n.message_id} [asks for: ${n.asks_for.replace(/_/g, " ")}]`);
   }
-  const fyi = ledger.notes.filter((n) => ["refill_ready", "appointment"].includes(n.kind) && !RISKY_ASKS.has(n.asks_for));
+  const fyi = ledger.notes.filter((n) => ["refill_ready", "appointment"].includes(n.kind) && !needsPerson(n));
   if (fyi.length) {
     lines.push("");
     lines.push("For your calendar:");
